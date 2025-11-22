@@ -1,4 +1,4 @@
-module novel-writer-temp
+module novel-writer
 
 go 1.23
 
