@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(go version:*)",
+      "Bash(node --version:*)",
+      "Bash(npm --version)",
+      "Bash(go install:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
