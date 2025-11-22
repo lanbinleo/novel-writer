@@ -15,6 +15,7 @@ let currentFile: FileInfo | null = null;
 let isDirty = false; // 是否有未保存的更改
 let autoSaveTimer: number | null = null;
 const AUTO_SAVE_INTERVAL = 30000; // 30秒自动保存
+let editorWidthMode: 'narrow' | 'medium' | 'wide' = 'medium'; // 编辑器宽度模式
 
 // ============ DOM 元素 ============
 const editor = document.getElementById('editor') as HTMLTextAreaElement;
@@ -25,38 +26,33 @@ const saveBtn = document.getElementById('save-btn') as HTMLButtonElement;
 const newFileBtn = document.getElementById('new-file-btn') as HTMLButtonElement;
 const openFileBtn = document.getElementById('open-file-btn') as HTMLButtonElement;
 const toggleSidebarBtn = document.getElementById('toggle-sidebar-btn') as HTMLButtonElement;
+const widthModeBtn = document.getElementById('width-mode-btn') as HTMLButtonElement;
 const sidebar = document.getElementById('sidebar') as HTMLDivElement;
 const recentFilesContainer = document.getElementById('recent-files') as HTMLDivElement;
 
 // ============ 编辑器核心功能 ============
 
-// 首行自动缩进（两个全角空格）
+// 自动缩进：按回车时创建空行 + 缩进行
 function handleIndent(e: KeyboardEvent) {
     if (e.key === 'Enter') {
+        e.preventDefault();
+
         const textarea = e.target as HTMLTextAreaElement;
         const cursorPos = textarea.selectionStart;
         const text = textarea.value;
 
-        // 检查是否是新段落的开头（光标前面是换行符或者是文档开头）
-        const beforeCursor = text.substring(0, cursorPos);
-        const lines = beforeCursor.split('\n');
-        const currentLine = lines[lines.length - 1];
+        // 插入：空行 + 缩进行（两个全角空格）
+        const insertion = '\n\n　　';
+        const before = text.substring(0, cursorPos);
+        const after = text.substring(cursorPos);
+        textarea.value = before + insertion + after;
+        textarea.selectionStart = textarea.selectionEnd = cursorPos + insertion.length;
 
-        // 如果当前行为空���说明是新段落，需要缩进
-        if (currentLine.trim() === '') {
-            e.preventDefault();
-            const indent = '\n　　'; // 换行 + 两个全角空格
-            const before = text.substring(0, cursorPos);
-            const after = text.substring(cursorPos);
-            textarea.value = before + indent + after;
-            textarea.selectionStart = textarea.selectionEnd = cursorPos + indent.length;
+        // 触发输入事件，更新字数统计
+        textarea.dispatchEvent(new Event('input'));
 
-            // 触发输入事件，更新字数统计
-            textarea.dispatchEvent(new Event('input'));
-
-            // 智能滚动
-            scrollToKeepCursorInView();
-        }
+        // 智能滚动
+        scrollToKeepCursorInView();
     }
 }
 
@@ -65,23 +61,24 @@ function scrollToKeepCursorInView() {
     const textarea = editor;
     const cursorPos = textarea.selectionStart;
 
-    // 创建一个临时元素来计算光标位置
+    // 计算光标所在行号
     const text = textarea.value.substring(0, cursorPos);
     const lines = text.split('\n');
     const currentLineNumber = lines.length;
 
-    // 计算当前行的大致像素位置
+    // 获取样式参数
     const lineHeight = parseFloat(getComputedStyle(textarea).lineHeight);
-    const cursorPixelPosition = currentLineNumber * lineHeight;
-
-    // 计算目标滚动位置（光标在视野 1/3 处）
+    const paddingTop = 40;
     const viewportHeight = textarea.clientHeight;
-    const targetScrollTop = cursorPixelPosition - (viewportHeight / 3);
 
-    // 平滑滚动
-    if (targetScrollTop > textarea.scrollTop) {
-        textarea.scrollTop = targetScrollTop;
-    }
+    // 计算光标的绝对位置（从 textarea 内容顶部算起）
+    const cursorContentPosition = (currentLineNumber - 1) * lineHeight;
+
+    // 计算目标滚动位置：光标位置 + paddingTop - 视野的1/3
+    const targetScrollTop = paddingTop + cursorContentPosition - (viewportHeight / 3);
+
+    // 执行滚动（避免负值）
+    textarea.scrollTop = Math.max(0, targetScrollTop);
 }
 
 // 更新字数统计
@@ -210,6 +207,27 @@ function toggleSidebar() {
     sidebar.classList.toggle('hidden');
 }
 
+// 切换宽度模式
+function toggleWidthMode() {
+    const modes: Array<'narrow' | 'medium' | 'wide'> = ['narrow', 'medium', 'wide'];
+    const currentIndex = modes.indexOf(editorWidthMode);
+    const nextIndex = (currentIndex + 1) % modes.length;
+    editorWidthMode = modes[nextIndex];
+
+    // 移除所有宽度模式类
+    editor.classList.remove('width-narrow', 'width-medium', 'width-wide');
+    // 添加新的宽度模式类
+    editor.classList.add(`width-${editorWidthMode}`);
+
+    // 更新按钮文字
+    const modeNames = {
+        'narrow': '窄',
+        'medium': '中',
+        'wide': '宽'
+    };
+    widthModeBtn.textContent = `宽度: ${modeNames[editorWidthMode]}`;
+}
+
 // 加载最近文件列表
 async function loadRecentFiles() {
     try {
@@ -296,6 +314,7 @@ saveBtn.addEventListener('click', handleSave);
 newFileBtn.addEventListener('click', handleNewFile);
 openFileBtn.addEventListener('click', handleOpen);
 toggleSidebarBtn.addEventListener('click', toggleSidebar);
+widthModeBtn.addEventListener('click', toggleWidthMode);
 
 // Ctrl+S 快捷键
 document.addEventListener('keydown', (e) => {
@@ -305,6 +324,14 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
+// 初始化编辑器滚动空间
+function initEditorPadding() {
+    // 设置足够大的 padding-bottom，确保始终有足够空间滚动
+    const viewportHeight = editor.clientHeight;
+    const paddingBottom = Math.floor(viewportHeight * 0.80); // 3/4 视口高度
+    editor.style.paddingBottom = `${paddingBottom}px`;
+}
+
 // ============ 初始化 ============
 function init() {
     // 启动自动保存
@@ -312,6 +339,13 @@ function init() {
 
     // 加载最近文件
     loadRecentFiles();
+
+    // 初始化宽度模式
+    editor.classList.add('width-medium');
+    widthModeBtn.textContent = '宽度: 中';
+
+    // 初始化编辑器滚动空间
+    initEditorPadding();
 
     // 聚焦编辑器
     editor.focus();

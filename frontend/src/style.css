@@ -111,12 +111,37 @@ body {
     border: none;
     outline: none;
     resize: none;
-    padding: 40px; /* 左右边距 */
+    padding-top: 40px;
+    padding-bottom: 40px; /* 会被 JS 动态调整 */
     font-size: 18px; /* 大字号 */
     line-height: 1.8em; /* 段间距 */
     font-family: "Microsoft YaHei", "微软雅黑", "SimSun", "宋体", sans-serif;
     overflow-y: auto;
     overflow-x: hidden;
+    box-sizing: border-box;
+}
+
+/* 宽度模式 - 窄 */
+.editor.width-narrow {
+    max-width: 600px;
+    margin: 0 auto;
+    padding-left: 40px;
+    padding-right: 40px;
+}
+
+/* 宽度模式 - 中 */
+.editor.width-medium {
+    max-width: 900px;
+    margin: 0 auto;
+    padding-left: 60px;
+    padding-right: 60px;
+}
+
+/* 宽度模式 - 宽 */
+.editor.width-wide {
+    max-width: 100%;
+    padding-left: 120px;
+    padding-right: 120px;
 }
 
 .editor::placeholder {
