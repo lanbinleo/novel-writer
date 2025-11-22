@@ -1,12 +1,51 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>novel-writer-temp</title>
+    <title>小说写作器</title>
 </head>
 <body>
-<div id="app"></div>
+<div id="app">
+    <!-- 顶部工具栏 -->
+    <div class="toolbar">
+        <div class="toolbar-left">
+            <span id="file-title" class="file-title">未命名文档</span>
+            <span id="save-status" class="save-status">未保存</span>
+        </div>
+        <div class="toolbar-right">
+            <span id="word-count" class="word-count">0 字</span>
+            <button id="save-btn" class="toolbar-btn">保存 (Ctrl+S)</button>
+            <button id="new-file-btn" class="toolbar-btn">新建</button>
+            <button id="open-file-btn" class="toolbar-btn">打开</button>
+            <button id="toggle-sidebar-btn" class="toolbar-btn">切换侧栏</button>
+        </div>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="main-container">
+        <!-- 左侧编辑区 -->
+        <div class="editor-container">
+            <textarea
+                id="editor"
+                class="editor"
+                placeholder="开始写作..."
+                spellcheck="false"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+            ></textarea>
+        </div>
+
+        <!-- 右侧文件列表 -->
+        <div id="sidebar" class="sidebar">
+            <div class="sidebar-header">最近文件</div>
+            <div id="recent-files" class="recent-files">
+                <!-- 文件列表将在这里动态生成 -->
+            </div>
+        </div>
+    </div>
+</div>
 <script src="./src/main.ts" type="module"></script>
 </body>
 </html>

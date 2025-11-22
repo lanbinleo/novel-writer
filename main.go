@@ -17,13 +17,13 @@ func main() {
 
 	// Create application with options
 	err := wails.Run(&options.App{
-		Title:  "novel-writer-temp",
-		Width:  1024,
-		Height: 768,
+		Title:  "小说写作器",
+		Width:  1400,
+		Height: 900,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
+		BackgroundColour: &options.RGBA{R: 30, G: 30, B: 30, A: 1}, // #1e1e1e
 		OnStartup:        app.startup,
 		Bind: []interface{}{
 			app,
