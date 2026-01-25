@@ -1,0 +1,122 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            arch: amd64
+            ext: .exe
+          - os: macos-latest
+            platform: darwin
+            arch: amd64
+            ext: ""
+          - os: macos-latest
+            platform: darwin
+            arch: arm64
+            ext: ""
+          - os: ubuntu-latest
+            platform: linux
+            arch: amd64
+            ext: ""
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+
+      - name: Install Linux dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev
+
+      - name: Install frontend dependencies
+        run: |
+          cd frontend
+          npm install
+
+      - name: Get version from tag
+        id: version
+        shell: bash
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Build (Windows)
+        if: matrix.platform == 'windows'
+        run: wails build -platform ${{ matrix.platform }}/${{ matrix.arch }} -ldflags "-X main.Version=${{ steps.version.outputs.VERSION }}"
+
+      - name: Build (macOS/Linux)
+        if: matrix.platform != 'windows'
+        run: wails build -platform ${{ matrix.platform }}/${{ matrix.arch }} -ldflags "-X main.Version=${{ steps.version.outputs.VERSION }}"
+
+      - name: Rename artifact
+        shell: bash
+        run: |
+          cd build/bin
+          if [ "${{ matrix.platform }}" == "windows" ]; then
+            mv iNovel.exe iNovel-${{ matrix.platform }}-${{ matrix.arch }}.exe
+          elif [ "${{ matrix.platform }}" == "darwin" ]; then
+            zip -r iNovel-${{ matrix.platform }}-${{ matrix.arch }}.zip iNovel.app
+            rm -rf iNovel.app
+          else
+            mv iNovel iNovel-${{ matrix.platform }}-${{ matrix.arch }}
+          fi
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iNovel-${{ matrix.platform }}-${{ matrix.arch }}
+          path: build/bin/iNovel-*
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Prepare release files
+        run: |
+          mkdir -p release
+          find artifacts -type f \( -name "*.exe" -o -name "*.zip" -o ! -name "*.*" \) -exec cp {} release/ \;
+          ls -la release/
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          draft: true
+          generate_release_notes: false
+          body_path: .github/RELEASE_TEMPLATE.md
+          files: release/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

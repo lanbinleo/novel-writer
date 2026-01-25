@@ -4,6 +4,8 @@ import {main} from '../models';
 
 export function AddFolderToWorkspace():Promise<string>;
 
+export function CheckUpdate():Promise<main.UpdateInfo>;
+
 export function CreateFile(arg1:string,arg2:string):Promise<string>;
 
 export function CreateFolder(arg1:string,arg2:string):Promise<string>;
@@ -22,6 +24,8 @@ export function GetMultiFolderFileTree(arg1:Array<string>):Promise<Array<main.Fi
 
 export function GetRecentFiles():Promise<Array<main.FileInfo>>;
 
+export function GetVersion():Promise<string>;
+
 export function LoadFileContent(arg1:string):Promise<main.FileInfo>;
 
 export function LoadWorkspaceFile(arg1:string):Promise<main.Workspace>;
@@ -31,6 +35,8 @@ export function MoveFile(arg1:string,arg2:string):Promise<string>;
 export function NewFile():Promise<main.FileInfo>;
 
 export function OpenFile():Promise<main.FileInfo>;
+
+export function OpenURL(arg1:string):Promise<void>;
 
 export function OpenWorkspace():Promise<main.Workspace>;
 

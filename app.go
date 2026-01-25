@@ -4,12 +4,17 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
+
+// Version 应用版本号（构建时注入）
+var Version = "1.0.0"
 
 // App struct
 type App struct {
@@ -813,4 +818,108 @@ func (a *App) SaveImageData(path string, base64Data string) error {
 	}
 
 	return os.WriteFile(path, data, 0644)
+}
+
+// ============ 版本和更新 ============
+
+// GetVersion 获取当前版本号
+func (a *App) GetVersion() string {
+	return Version
+}
+
+// UpdateInfo 更新信息
+type UpdateInfo struct {
+	HasUpdate      bool   `json:"has_update"`
+	LatestVersion  string `json:"latest_version"`
+	CurrentVersion string `json:"current_version"`
+	ReleaseURL     string `json:"release_url"`
+}
+
+// CheckUpdate 检查更新
+func (a *App) CheckUpdate() (*UpdateInfo, error) {
+	client := &http.Client{Timeout: 10 * time.Second}
+
+	resp, err := client.Get("https://api.github.com/repos/lanbinleo/novel-writer/releases/latest")
+	if err != nil {
+		return &UpdateInfo{
+			HasUpdate:      false,
+			CurrentVersion: Version,
+		}, nil
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		return &UpdateInfo{
+			HasUpdate:      false,
+			CurrentVersion: Version,
+		}, nil
+	}
+
+	var release struct {
+		TagName string `json:"tag_name"`
+		HTMLURL string `json:"html_url"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
+		return &UpdateInfo{
+			HasUpdate:      false,
+			CurrentVersion: Version,
+		}, nil
+	}
+
+	// 比较版本号（去掉 v 前缀）
+	latestVersion := strings.TrimPrefix(release.TagName, "v")
+	currentVersion := strings.TrimPrefix(Version, "v")
+
+	hasUpdate := compareVersions(latestVersion, currentVersion) > 0
+
+	return &UpdateInfo{
+		HasUpdate:      hasUpdate,
+		LatestVersion:  release.TagName,
+		CurrentVersion: Version,
+		ReleaseURL:     release.HTMLURL,
+	}, nil
+}
+
+// OpenURL 在默认浏览器中打开 URL
+func (a *App) OpenURL(url string) {
+	runtime.BrowserOpenURL(a.ctx, url)
+}
+
+// compareVersions 比较版本号，返回 1 表示 v1 > v2，-1 表示 v1 < v2，0 表示相等
+func compareVersions(v1, v2 string) int {
+	parts1 := strings.Split(v1, ".")
+	parts2 := strings.Split(v2, ".")
+
+	maxLen := len(parts1)
+	if len(parts2) > maxLen {
+		maxLen = len(parts2)
+	}
+
+	for i := 0; i < maxLen; i++ {
+		var n1, n2 int
+		if i < len(parts1) {
+			for _, c := range parts1[i] {
+				if c >= '0' && c <= '9' {
+					n1 = n1*10 + int(c-'0')
+				}
+			}
+		}
+		if i < len(parts2) {
+			for _, c := range parts2[i] {
+				if c >= '0' && c <= '9' {
+					n2 = n2*10 + int(c-'0')
+				}
+			}
+		}
+
+		if n1 > n2 {
+			return 1
+		}
+		if n1 < n2 {
+			return -1
+		}
+	}
+
+	return 0
 }

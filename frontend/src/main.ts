@@ -1,7 +1,7 @@
 import './style.css';
 
 // 导入Wails运行时
-import { OpenFile, SaveFile, LoadFileContent, GetConfig, SetTheme, SetEditorWidth, CreateFile as WailsCreateFile, CreateFolder as WailsCreateFolder, DeleteFile as WailsDeleteFile, RenameFile as WailsRenameFile, MoveFile as WailsMoveFile, WindowMinimize, WindowMaximize, WindowClose, SaveWorkspace, OpenWorkspace, AddFolderToWorkspace, GetMultiFolderFileTree, ExportAsTxt, ExportAsImagePath, SaveImageData, LoadWorkspaceFile } from '../wailsjs/go/main/App';
+import { OpenFile, SaveFile, LoadFileContent, GetConfig, SetTheme, SetEditorWidth, CreateFile as WailsCreateFile, CreateFolder as WailsCreateFolder, DeleteFile as WailsDeleteFile, RenameFile as WailsRenameFile, MoveFile as WailsMoveFile, WindowMinimize, WindowMaximize, WindowClose, SaveWorkspace, OpenWorkspace, AddFolderToWorkspace, GetMultiFolderFileTree, ExportAsTxt, ExportAsImagePath, SaveImageData, LoadWorkspaceFile, GetVersion, CheckUpdate, OpenURL } from '../wailsjs/go/main/App';
 
 // 导入编辑器
 import { Editor, createEditor } from './editor/Editor';
@@ -54,6 +54,9 @@ const newFolderBtn = document.getElementById('new-folder-btn') as HTMLButtonElem
 const refreshTreeBtn = document.getElementById('refresh-tree-btn') as HTMLButtonElement;
 const exportBtn = document.getElementById('export-btn') as HTMLButtonElement;
 const exportPopup = document.getElementById('export-popup') as HTMLDivElement;
+const versionText = document.getElementById('version-text') as HTMLSpanElement;
+const versionLink = document.getElementById('version-link') as HTMLAnchorElement;
+const updateBadge = document.getElementById('update-badge') as HTMLSpanElement;
 
 // ============ 编辑器辅助功能 ============
 
@@ -609,7 +612,48 @@ async function init() {
     startAutoSave();
     editor.focus();
 
+    // 初始化版本信息和检查更新
+    initVersionInfo();
+
     console.log('小说写作器已启动');
+}
+
+// ============ 版本和更新 ============
+
+let releaseUrl = 'https://github.com/lanbinleo/novel-writer';
+
+async function initVersionInfo() {
+    try {
+        // 获取当前版本
+        const version = await GetVersion();
+        if (versionText) {
+            versionText.textContent = `v${version}`;
+        }
+
+        // 设置 GitHub 链接点击事件
+        if (versionLink) {
+            versionLink.addEventListener('click', (e) => {
+                e.preventDefault();
+                OpenURL(releaseUrl);
+            });
+        }
+
+        // 检查更新
+        const updateInfo = await CheckUpdate();
+        if (updateInfo && updateInfo.has_update) {
+            if (updateBadge) {
+                updateBadge.classList.remove('hidden');
+            }
+            if (updateInfo.release_url) {
+                releaseUrl = updateInfo.release_url;
+            }
+            if (versionLink) {
+                versionLink.title = `新版本可用: ${updateInfo.latest_version}`;
+            }
+        }
+    } catch (error) {
+        console.error('版本检查失败:', error);
+    }
 }
 
 init();

@@ -6,6 +6,10 @@ export function AddFolderToWorkspace() {
   return window['go']['main']['App']['AddFolderToWorkspace']();
 }
 
+export function CheckUpdate() {
+  return window['go']['main']['App']['CheckUpdate']();
+}
+
 export function CreateFile(arg1, arg2) {
   return window['go']['main']['App']['CreateFile'](arg1, arg2);
 }
@@ -42,6 +46,10 @@ export function GetRecentFiles() {
   return window['go']['main']['App']['GetRecentFiles']();
 }
 
+export function GetVersion() {
+  return window['go']['main']['App']['GetVersion']();
+}
+
 export function LoadFileContent(arg1) {
   return window['go']['main']['App']['LoadFileContent'](arg1);
 }
@@ -60,6 +68,10 @@ export function NewFile() {
 
 export function OpenFile() {
   return window['go']['main']['App']['OpenFile']();
+}
+
+export function OpenURL(arg1) {
+  return window['go']['main']['App']['OpenURL'](arg1);
 }
 
 export function OpenWorkspace() {

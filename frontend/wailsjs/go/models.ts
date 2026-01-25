@@ -124,6 +124,24 @@ export namespace main {
 		}
 	}
 	
+	export class UpdateInfo {
+	    has_update: boolean;
+	    latest_version: string;
+	    current_version: string;
+	    release_url: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new UpdateInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.has_update = source["has_update"];
+	        this.latest_version = source["latest_version"];
+	        this.current_version = source["current_version"];
+	        this.release_url = source["release_url"];
+	    }
+	}
 	export class Workspace {
 	    name: string;
 	    folders: string[];

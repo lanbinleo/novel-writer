@@ -241,3 +241,35 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+/* 侧边栏底部版本信息 */
+.sidebar-footer {
+    padding: 8px 12px;
+    border-top: 1px solid var(--border-light);
+    margin-top: auto;
+}
+
+.version-info {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--text-muted);
+    opacity: 0.6;
+    text-decoration: none;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
+.version-info:hover {
+    opacity: 1;
+}
+
+.update-badge {
+    color: var(--accent);
+    font-weight: 500;
+}
+
+.update-badge.hidden {
+    display: none;
+}
