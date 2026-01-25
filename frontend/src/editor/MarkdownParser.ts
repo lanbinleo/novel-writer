@@ -2,7 +2,11 @@
 
 // 将 Markdown 文本转换为 HTML（用于渲染）
 export function markdownToHtml(markdown: string): string {
-    // 按段落分割
+    if (!markdown.trim()) {
+        return '<p><br></p>';
+    }
+
+    // 按段落分割（两个或更多换行）
     const paragraphs = markdown.split(/\n\n+/);
 
     return paragraphs.map(paragraph => {
@@ -16,10 +20,10 @@ export function markdownToHtml(markdown: string): string {
         html = html.replace(/__(.+?)__/g, '<strong>$1</strong>');
 
         // 斜体 *text* 或 _text_（注意不要匹配已被加粗的）
-        html = html.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, '<em>$1</em>');
-        html = html.replace(/(?<!_)_(?!_)(.+?)(?<!_)_(?!_)/g, '<em>$1</em>');
+        html = html.replace(/(?<![*_])\*([^*]+)\*(?![*_])/g, '<em>$1</em>');
+        html = html.replace(/(?<![*_])_([^_]+)_(?![*_])/g, '<em>$1</em>');
 
-        // 处理换行（单个换行变成 <br>）
+        // 处理单个换行（变成 <br>）
         html = html.replace(/\n/g, '<br>');
 
         return `<p>${html}</p>`;
@@ -64,7 +68,6 @@ export function htmlToMarkdown(html: string): string {
             case 'br':
                 return '\n';
             case 'div':
-                // 有些浏览器用 div 代替段落
                 return content + '\n\n';
             default:
                 return content;
@@ -75,7 +78,6 @@ export function htmlToMarkdown(html: string): string {
         markdown += processNode(node);
     });
 
-    // 清理多余的换行
     return markdown.trim().replace(/\n{3,}/g, '\n\n');
 }
 
@@ -116,6 +118,98 @@ export function isInFormat(selection: Selection, format: 'bold' | 'italic'): boo
             }
         }
         node = node.parentNode;
+    }
+
+    return false;
+}
+
+// 实时转换 Markdown 语法
+export function convertMarkdownInPlace(_container: HTMLElement): boolean {
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return false;
+
+    const range = selection.getRangeAt(0);
+    const textNode = range.startContainer;
+
+    if (textNode.nodeType !== Node.TEXT_NODE) return false;
+
+    const text = textNode.textContent || '';
+
+    // 检测加粗语法 **text**
+    const boldMatch = text.match(/\*\*([^*]+)\*\*/);
+    if (boldMatch) {
+        const start = text.indexOf(boldMatch[0]);
+        const end = start + boldMatch[0].length;
+
+        // 创建 strong 元素
+        const before = text.substring(0, start);
+        const content = boldMatch[1];
+        const after = text.substring(end);
+
+        const parent = textNode.parentNode;
+        if (!parent) return false;
+
+        // 替换文本节点
+        const fragment = document.createDocumentFragment();
+        if (before) fragment.appendChild(document.createTextNode(before));
+
+        const strong = document.createElement('strong');
+        strong.textContent = content;
+        fragment.appendChild(strong);
+
+        if (after) fragment.appendChild(document.createTextNode(after));
+
+        parent.replaceChild(fragment, textNode);
+
+        // 将光标移到 strong 元素后面
+        const newRange = document.createRange();
+        if (after) {
+            newRange.setStart(strong.nextSibling!, 0);
+        } else {
+            newRange.setStartAfter(strong);
+        }
+        newRange.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(newRange);
+
+        return true;
+    }
+
+    // 检测斜体语法 *text*（但不是 **）
+    const italicMatch = text.match(/(?<!\*)\*([^*]+)\*(?!\*)/);
+    if (italicMatch) {
+        const start = text.indexOf(italicMatch[0]);
+        const end = start + italicMatch[0].length;
+
+        const before = text.substring(0, start);
+        const content = italicMatch[1];
+        const after = text.substring(end);
+
+        const parent = textNode.parentNode;
+        if (!parent) return false;
+
+        const fragment = document.createDocumentFragment();
+        if (before) fragment.appendChild(document.createTextNode(before));
+
+        const em = document.createElement('em');
+        em.textContent = content;
+        fragment.appendChild(em);
+
+        if (after) fragment.appendChild(document.createTextNode(after));
+
+        parent.replaceChild(fragment, textNode);
+
+        const newRange = document.createRange();
+        if (after) {
+            newRange.setStart(em.nextSibling!, 0);
+        } else {
+            newRange.setStartAfter(em);
+        }
+        newRange.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(newRange);
+
+        return true;
     }
 
     return false;

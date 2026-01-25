@@ -1,4 +1,4 @@
-/* 编辑器样式 - Typora 风格 */
+/* 编辑器样式 - Typora 风格，衬线字体 */
 
 /* 编辑器容器 */
 .editor {
@@ -8,62 +8,71 @@
     color: var(--editor-text);
     border: none;
     outline: none;
-    padding: 60px 40px;
+    padding: 80px 60px;
     font-size: 18px;
-    line-height: 1.9;
+    line-height: 2;
     font-family: var(--font-serif);
     overflow-y: auto;
     overflow-x: hidden;
     cursor: text;
-    transition: color 0.3s ease;
+    transition: color 0.4s ease;
 }
 
 /* 宽度模式 */
 .editor.width-narrow {
-    max-width: 600px;
+    max-width: 580px;
     margin: 0 auto;
     padding-left: 40px;
     padding-right: 40px;
 }
 
 .editor.width-medium {
-    max-width: 800px;
+    max-width: 720px;
     margin: 0 auto;
-    padding-left: 60px;
-    padding-right: 60px;
+    padding-left: 50px;
+    padding-right: 50px;
 }
 
 .editor.width-wide {
     max-width: 100%;
-    padding-left: 120px;
-    padding-right: 120px;
+    padding-left: 100px;
+    padding-right: 100px;
+}
+
+/* 字体大小 */
+.editor.font-small {
+    font-size: 16px;
+    line-height: 1.9;
+}
+
+.editor.font-medium {
+    font-size: 18px;
+    line-height: 2;
+}
+
+.editor.font-large {
+    font-size: 20px;
+    line-height: 2.1;
 }
 
 /* 段落样式 */
 .editor p {
-    text-indent: 2em; /* 首行缩进两个字 */
-    margin-bottom: 1.2em; /* 段间距 */
-    line-height: 1.9;
+    text-indent: 2em;
+    margin-bottom: 0.8em;
     word-wrap: break-word;
     overflow-wrap: break-word;
-}
-
-/* 第一段可以不缩进（如果是标题） */
-.editor p:first-child {
-    /* text-indent: 0; */
-    /* 保持缩进，因为中文小说通常全部缩进 */
 }
 
 /* 空段落保持高度 */
 .editor p:empty::before,
 .editor p br:only-child::before {
-    content: '\200b'; /* 零宽空格 */
+    content: '\200b';
 }
 
 /* 加粗样式 */
 .editor strong,
 .editor b {
-    font-weight: 700;
+    font-weight: 600;
     color: var(--text-primary);
 }
 
@@ -71,21 +80,20 @@
 .editor em,
 .editor i {
     font-style: italic;
-    color: var(--text-primary);
 }
 
 /* 滚动条样式 */
 .editor::-webkit-scrollbar {
-    width: 8px;
+    width: 6px;
 }
 
 .editor::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
+    background: transparent;
 }
 
 .editor::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
-    border-radius: 4px;
+    border-radius: 3px;
 }
 
 .editor::-webkit-scrollbar-thumb:hover {
@@ -98,12 +106,12 @@
     background-color: var(--editor-selection);
 }
 
-/* 占位符样式（通过伪元素实现） */
+/* 占位符样式 */
 .editor:empty::before {
     content: attr(data-placeholder);
     color: var(--editor-placeholder);
     pointer-events: none;
-    position: absolute;
+    font-style: italic;
 }
 
 /* 聚焦状态 */
@@ -111,25 +119,15 @@
     outline: none;
 }
 
-/* 链接样式（如果以后支持） */
-.editor a {
-    color: var(--accent);
-    text-decoration: underline;
-}
-
-.editor a:hover {
-    color: var(--accent-hover);
-}
-
 /* 响应式调整 */
 @media (max-width: 768px) {
     .editor {
-        padding: 40px 20px;
+        padding: 40px 24px;
         font-size: 16px;
     }
 
     .editor p {
         text-indent: 2em;
-        margin-bottom: 1em;
+        margin-bottom: 0.6em;
     }
 }

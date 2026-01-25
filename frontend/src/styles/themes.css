@@ -1,121 +1,119 @@
-/* 主题变量定义 */
+/* 主题变量定义 - Antireflective, Low contrast, Organic */
 
-/* Claude 风格亮色主题（默认） */
 :root,
 [data-theme="light"] {
-  /* 基础颜色 */
-  --bg-primary: #f5f3ef;
-  --bg-secondary: #faf8f5;
-  --bg-tertiary: #f0ede7;
-  --text-primary: #2c2b28;
-  --text-secondary: #6f6861;
-  --text-muted: #9a9489;
+  /* 基础色彩 - 温暖的米色调 */
+  --bg-primary: #faf8f5;
+  --bg-secondary: #f5f2ed;
+  --bg-tertiary: #ebe7e0;
+  --bg-texture:
+    radial-gradient(ellipse 1200px 900px at 85% -10%, rgba(166, 139, 111, 0.08), transparent 60%),
+    radial-gradient(ellipse 900px 700px at 15% 0%, rgba(123, 165, 168, 0.06), transparent 60%);
 
-  /* 强调色 */
+  /* 文字色彩 - 柔和的深棕色 */
+  --text-primary: #3d3a36;
+  --text-secondary: #6b665e;
+  --text-muted: #9a948a;
+
+  /* 强调色 - 温暖的棕褐色 */
   --accent: #a68b6f;
-  --accent-hover: #8a7259;
-  --accent-foreground: #f7f2ea;
+  --accent-hover: #8f7760;
+  --accent-foreground: #faf8f5;
 
-  /* 边框和输入 */
-  --border: #d9d3cb;
-  --border-light: #e8e3db;
-  --input-bg: #faf8f5;
-  --ring: #a68b6f;
+  /* 边框和分隔线 */
+  --border: #e5e0d8;
+  --border-light: #ebe7e0;
 
-  /* 状态颜色 */
-  --success: #6b9a6b;
-  --warning: #c9a87c;
-  --destructive: #b36b5c;
-
-  /* 侧边栏 */
-  --sidebar-bg: #f0ede7;
-  --sidebar-text: #2c2b28;
-  --sidebar-border: #d9d3cb;
-  --sidebar-hover: #e8e3db;
-  --sidebar-active: #d9d3cb;
+  /* 状态色 */
+  --success: #7a9a7a;
+  --warning: #c4a35a;
 
   /* 工具栏 */
-  --toolbar-bg: #faf8f5;
-  --toolbar-border: #d9d3cb;
+  --toolbar-bg: rgba(250, 248, 245, 0.85);
+  --toolbar-border: #e5e0d8;
 
   /* 编辑器 */
-  --editor-bg: #faf8f5;
-  --editor-text: #2c2b28;
-  --editor-selection: rgba(166, 139, 111, 0.3);
-  --editor-placeholder: #9a9489;
+  --editor-bg: transparent;
+  --editor-text: #3d3a36;
+  --editor-placeholder: #b8b2a8;
+  --editor-selection: rgba(166, 139, 111, 0.2);
+
+  /* 侧边栏 */
+  --sidebar-bg: #f5f2ed;
+  --sidebar-text: #3d3a36;
+  --sidebar-border: #e5e0d8;
+  --sidebar-hover: rgba(166, 139, 111, 0.08);
+  --sidebar-active: rgba(166, 139, 111, 0.12);
 
   /* 滚动条 */
-  --scrollbar-track: #f0ede7;
-  --scrollbar-thumb: #d9d3cb;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: #d5cfc5;
   --scrollbar-thumb-hover: #c5bfb5;
 
-  /* 字体 */
-  --font-sans: 'Inter', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
-  --font-serif: 'Crimson Pro', 'Noto Serif SC', 'Source Han Serif SC', 'SimSun', serif;
-
   /* 圆角 */
-  --radius: 0.5rem;
-  --radius-sm: 0.25rem;
-  --radius-lg: 0.75rem;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 
-  /* 背景纹理 */
-  --bg-texture:
-    radial-gradient(1200px 900px at 85% -10%, rgba(166, 139, 111, 0.12), transparent 55%),
-    radial-gradient(900px 700px at 15% 0%, rgba(123, 165, 168, 0.08), transparent 60%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(245, 243, 239, 0.1) 100%);
+  /* 字体 */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-serif: 'Crimson Pro', 'Noto Serif SC', 'Source Han Serif SC', Georgia, serif;
+
+  /* 阴影 */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06);
 }
 
-/* Claude 风格暗色主题 */
 [data-theme="dark"] {
-  /* 基础颜色 */
-  --bg-primary: #1f1e1c;
-  --bg-secondary: #2a2825;
-  --bg-tertiary: #252320;
-  --text-primary: #ebe8e3;
-  --text-secondary: #9a9489;
-  --text-muted: #6f6861;
+  /* 基础色彩 - 温暖的深色调 */
+  --bg-primary: #1c1b19;
+  --bg-secondary: #242320;
+  --bg-tertiary: #2e2d29;
+  --bg-texture:
+    radial-gradient(ellipse 1200px 900px at 85% -10%, rgba(166, 139, 111, 0.06), transparent 60%),
+    radial-gradient(ellipse 900px 700px at 15% 0%, rgba(123, 165, 168, 0.04), transparent 60%);
+
+  /* 文字色彩 */
+  --text-primary: #e8e4dc;
+  --text-secondary: #a8a298;
+  --text-muted: #787268;
 
   /* 强调色 */
-  --accent: #9a7e5f;
-  --accent-hover: #b8956f;
-  --accent-foreground: #ebe8e3;
+  --accent: #b89b7a;
+  --accent-hover: #c9ac8b;
+  --accent-foreground: #1c1b19;
 
-  /* 边框和输入 */
-  --border: #413e3a;
-  --border-light: #3a3734;
-  --input-bg: #2a2825;
-  --ring: #9a7e5f;
+  /* 边框和分隔线 */
+  --border: #3a3835;
+  --border-light: #2e2d29;
 
-  /* 状态颜色 */
-  --success: #6b9a6b;
-  --warning: #b8995e;
-  --destructive: #a85d4e;
-
-  /* 侧边栏 */
-  --sidebar-bg: #252320;
-  --sidebar-text: #ebe8e3;
-  --sidebar-border: #413e3a;
-  --sidebar-hover: #3a3734;
-  --sidebar-active: #413e3a;
+  /* 状态色 */
+  --success: #8aaa8a;
+  --warning: #d4b36a;
 
   /* 工具栏 */
-  --toolbar-bg: #2a2825;
-  --toolbar-border: #413e3a;
+  --toolbar-bg: rgba(28, 27, 25, 0.9);
+  --toolbar-border: #3a3835;
 
   /* 编辑器 */
-  --editor-bg: #1f1e1c;
-  --editor-text: #ebe8e3;
-  --editor-selection: rgba(154, 126, 95, 0.4);
-  --editor-placeholder: #6f6861;
+  --editor-bg: transparent;
+  --editor-text: #e8e4dc;
+  --editor-placeholder: #5a564e;
+  --editor-selection: rgba(184, 155, 122, 0.25);
+
+  /* 侧边栏 */
+  --sidebar-bg: #242320;
+  --sidebar-text: #e8e4dc;
+  --sidebar-border: #3a3835;
+  --sidebar-hover: rgba(184, 155, 122, 0.08);
+  --sidebar-active: rgba(184, 155, 122, 0.12);
 
   /* 滚动条 */
-  --scrollbar-track: #252320;
-  --scrollbar-thumb: #413e3a;
-  --scrollbar-thumb-hover: #4a4744;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: #4a4640;
+  --scrollbar-thumb-hover: #5a5650;
 
-  /* 背景纹理 */
-  --bg-texture:
-    radial-gradient(1200px 900px at 85% -10%, rgba(166, 139, 111, 0.10), transparent 60%),
-    radial-gradient(900px 700px at 15% 0%, rgba(123, 165, 168, 0.06), transparent 60%),
-    linear-gradient(180deg, rgba(42, 40, 37, 0.6) 0%, rgba(31, 30, 28, 0.4) 100%);
+  /* 阴影 */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.3);
 }

@@ -1,10 +1,13 @@
 import './style.css';
 
 // 导入Wails运行时
-import { OpenFile, SaveFile, GetRecentFiles, LoadFileContent, GetConfig, SetTheme, SetEditorWidth } from '../wailsjs/go/main/App';
+import { OpenFile, SaveFile, LoadFileContent, GetConfig, SetTheme, SetEditorWidth, SelectWorkspace, GetFileTree, CreateFile as WailsCreateFile, CreateFolder as WailsCreateFolder, DeleteFile as WailsDeleteFile, RenameFile as WailsRenameFile } from '../wailsjs/go/main/App';
 
 // 导入编辑器
 import { Editor, createEditor } from './editor/Editor';
+
+// 导入文件树
+import { FileTree, FileTreeNode } from './components/FileTree';
 
 // ============ 类型定义 ============
 interface FileInfo {
@@ -20,7 +23,10 @@ let autoSaveTimer: number | null = null;
 const AUTO_SAVE_INTERVAL = 30000;
 let editorWidthMode: 'narrow' | 'medium' | 'wide' = 'medium';
 let currentTheme: 'light' | 'dark' = 'light';
+let currentFontSize: 'small' | 'medium' | 'large' = 'medium';
+let currentWorkspace: string = '';
 let editor: Editor;
+let fileTree: FileTree;
 
 // ============ DOM 元素 ============
 const editorContainer = document.getElementById('editor') as HTMLDivElement;
@@ -33,30 +39,35 @@ const openFileBtn = document.getElementById('open-file-btn') as HTMLButtonElemen
 const toggleSidebarBtn = document.getElementById('toggle-sidebar-btn') as HTMLButtonElement;
 const widthModeBtn = document.getElementById('width-mode-btn') as HTMLButtonElement;
 const themeToggleBtn = document.getElementById('theme-toggle-btn') as HTMLButtonElement;
+const fontSizeBtn = document.getElementById('font-size-btn') as HTMLButtonElement;
+const fontSizePopup = document.getElementById('font-size-popup') as HTMLDivElement;
 const sidebar = document.getElementById('sidebar') as HTMLDivElement;
-const recentFilesContainer = document.getElementById('recent-files') as HTMLDivElement;
+const fileTreeContainer = document.getElementById('file-tree') as HTMLDivElement;
+const workspaceBtn = document.getElementById('workspace-btn') as HTMLButtonElement;
+const workspacePathSpan = document.getElementById('workspace-path') as HTMLSpanElement;
+const newFolderBtn = document.getElementById('new-folder-btn') as HTMLButtonElement;
+const refreshTreeBtn = document.getElementById('refresh-tree-btn') as HTMLButtonElement;
 
 // ============ 编辑器辅助功能 ============
 
-// 更新字数统计
 function updateWordCount() {
     const count = editor.getWordCount();
     wordCount.textContent = `${count} 字`;
 }
 
-// 更新保存状态
 function updateSaveStatus(saved: boolean) {
     isDirty = !saved;
     if (saved) {
-        saveStatus.textContent = '已保存';
+        saveStatus.textContent = '·';
         saveStatus.className = 'save-status saved';
+        saveStatus.title = '已保存';
     } else {
-        saveStatus.textContent = '未保存';
+        saveStatus.textContent = '●';
         saveStatus.className = 'save-status unsaved';
+        saveStatus.title = '未保存';
     }
 }
 
-// 更新文件标题
 function updateFileTitle() {
     if (currentFile && currentFile.path) {
         const fileName = currentFile.path.split(/[/\\]/).pop() || '未命名文档';
@@ -64,13 +75,12 @@ function updateFileTitle() {
     } else {
         const content = editor.getPlainText();
         const firstLine = content.split('\n')[0].trim();
-        fileTitle.textContent = firstLine || '未命名文档';
+        fileTitle.textContent = firstLine.substring(0, 20) || '未命名文档';
     }
 }
 
 // ============ 文件操作 ============
 
-// 新建文件
 async function handleNewFile() {
     if (isDirty) {
         const confirmed = confirm('当前文件未保存，是否继续？');
@@ -85,7 +95,6 @@ async function handleNewFile() {
     editor.focus();
 }
 
-// 保存文件
 async function handleSave() {
     const content = editor.getContent();
 
@@ -93,9 +102,7 @@ async function handleSave() {
         const path = currentFile?.path || '';
         const savedPath = await SaveFile(path, content);
 
-        if (!savedPath) {
-            return;
-        }
+        if (!savedPath) return;
 
         const firstLine = content.split('\n')[0].trim() || '未命名';
         currentFile = {
@@ -106,14 +113,12 @@ async function handleSave() {
 
         updateFileTitle();
         updateSaveStatus(true);
-        await loadRecentFiles();
     } catch (error) {
         console.error('保存失败:', error);
         alert('保存失败: ' + error);
     }
 }
 
-// 打开文件
 async function handleOpen() {
     if (isDirty) {
         const confirmed = confirm('当前文件未保存，是否继续？');
@@ -128,7 +133,6 @@ async function handleOpen() {
             updateFileTitle();
             updateWordCount();
             updateSaveStatus(true);
-            await loadRecentFiles();
         }
     } catch (error) {
         console.error('打开文件失败:', error);
@@ -136,11 +140,8 @@ async function handleOpen() {
     }
 }
 
-// 自动保存
 function startAutoSave() {
-    if (autoSaveTimer) {
-        clearInterval(autoSaveTimer);
-    }
+    if (autoSaveTimer) clearInterval(autoSaveTimer);
 
     autoSaveTimer = window.setInterval(() => {
         if (isDirty && editor.getPlainText().trim() !== '') {
@@ -149,12 +150,10 @@ function startAutoSave() {
     }, AUTO_SAVE_INTERVAL);
 }
 
-// 切换侧边栏
 function toggleSidebar() {
     sidebar.classList.toggle('hidden');
 }
 
-// 切换宽度模式
 async function toggleWidthMode() {
     const modes: Array<'narrow' | 'medium' | 'wide'> = ['narrow', 'medium', 'wide'];
     const currentIndex = modes.indexOf(editorWidthMode);
@@ -164,9 +163,6 @@ async function toggleWidthMode() {
     editorContainer.classList.remove('width-narrow', 'width-medium', 'width-wide');
     editorContainer.classList.add(`width-${editorWidthMode}`);
 
-    const modeNames = { 'narrow': '窄', 'medium': '中', 'wide': '宽' };
-    widthModeBtn.textContent = `宽度: ${modeNames[editorWidthMode]}`;
-
     try {
         await SetEditorWidth(editorWidthMode);
     } catch (error) {
@@ -174,7 +170,6 @@ async function toggleWidthMode() {
     }
 }
 
-// 切换主题
 async function toggleTheme() {
     currentTheme = currentTheme === 'light' ? 'dark' : 'light';
     applyTheme(currentTheme);
@@ -186,91 +181,197 @@ async function toggleTheme() {
     }
 }
 
-// 应用主题
 function applyTheme(theme: 'light' | 'dark') {
     document.documentElement.setAttribute('data-theme', theme);
+
+    // 更新主题按钮图标
     if (themeToggleBtn) {
-        themeToggleBtn.textContent = theme === 'light' ? '☀️ 亮色' : '🌙 暗色';
+        const svg = themeToggleBtn.querySelector('svg');
+        if (svg) {
+            if (theme === 'dark') {
+                svg.innerHTML = `
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                `;
+            } else {
+                svg.innerHTML = `
+                    <circle cx="12" cy="12" r="5"/>
+                    <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+                `;
+            }
+        }
     }
 }
 
-// 加载最近文件列表
-async function loadRecentFiles() {
+// 字体大小功能
+function toggleFontSizePopup() {
+    const rect = fontSizeBtn.getBoundingClientRect();
+    fontSizePopup.style.top = `${rect.bottom + 4}px`;
+    fontSizePopup.style.right = `${window.innerWidth - rect.right}px`;
+    fontSizePopup.classList.toggle('hidden');
+
+    // 更新选中状态
+    fontSizePopup.querySelectorAll('.popup-item').forEach(item => {
+        const size = item.getAttribute('data-size');
+        item.classList.toggle('active', size === currentFontSize);
+    });
+}
+
+function setFontSize(size: 'small' | 'medium' | 'large') {
+    currentFontSize = size;
+    editorContainer.classList.remove('font-small', 'font-medium', 'font-large');
+    editorContainer.classList.add(`font-${size}`);
+    fontSizePopup.classList.add('hidden');
+}
+
+// 点击外部关闭弹出菜单
+document.addEventListener('click', (e) => {
+    if (!fontSizeBtn.contains(e.target as Node) && !fontSizePopup.contains(e.target as Node)) {
+        fontSizePopup.classList.add('hidden');
+    }
+});
+
+// ============ 工作空间和文件树 ============
+
+async function handleSelectWorkspace() {
     try {
-        const files = await GetRecentFiles();
-        renderRecentFiles(files);
+        const path = await SelectWorkspace();
+        if (path) {
+            currentWorkspace = path;
+            updateWorkspaceDisplay();
+            await refreshFileTree();
+        }
     } catch (error) {
-        console.error('加载最近文件失败:', error);
-        renderRecentFiles([]);
+        console.error('选择工作空间失败:', error);
     }
 }
 
-// 渲染最近文件列表
-function renderRecentFiles(files: FileInfo[]) {
-    recentFilesContainer.innerHTML = '';
+function updateWorkspaceDisplay() {
+    if (currentWorkspace) {
+        const folderName = currentWorkspace.split(/[/\\]/).pop() || currentWorkspace;
+        workspacePathSpan.textContent = folderName;
+        workspacePathSpan.title = currentWorkspace;
+    } else {
+        workspacePathSpan.textContent = '选择工作空间...';
+        workspacePathSpan.title = '';
+    }
+}
 
-    if (files.length === 0) {
-        recentFilesContainer.innerHTML = '<div style="padding: 15px; color: var(--text-muted); text-align: center;">暂无最近文件</div>';
+async function refreshFileTree() {
+    if (!currentWorkspace) return;
+
+    try {
+        const tree = await GetFileTree(currentWorkspace);
+        if (tree) {
+            fileTree.setData(tree as FileTreeNode);
+        }
+    } catch (error) {
+        console.error('加载文件树失败:', error);
+    }
+}
+
+async function handleFileSelect(path: string) {
+    if (isDirty) {
+        const confirmed = confirm('当前文件未保存，是否继续？');
+        if (!confirmed) return;
+    }
+
+    try {
+        const loadedFile = await LoadFileContent(path);
+        if (loadedFile) {
+            currentFile = loadedFile;
+            editor.setContent(loadedFile.content);
+            updateFileTitle();
+            updateWordCount();
+            updateSaveStatus(true);
+            fileTree.setSelectedPath(path);
+        }
+    } catch (error) {
+        console.error('加载文件失败:', error);
+        alert('加载文件失败: ' + error);
+    }
+}
+
+async function handleCreateFile(dirPath: string, fileName: string): Promise<string | null> {
+    try {
+        const path = await WailsCreateFile(dirPath, fileName);
+        return path || null;
+    } catch (error) {
+        console.error('创建文件失败:', error);
+        alert('创建文件失败: ' + error);
+        return null;
+    }
+}
+
+async function handleCreateFolder(parentPath: string, folderName: string): Promise<string | null> {
+    try {
+        const path = await WailsCreateFolder(parentPath, folderName);
+        return path || null;
+    } catch (error) {
+        console.error('创建文件夹失败:', error);
+        alert('创建文件夹失败: ' + error);
+        return null;
+    }
+}
+
+async function handleDeleteFile(path: string): Promise<boolean> {
+    try {
+        await WailsDeleteFile(path);
+        return true;
+    } catch (error) {
+        console.error('删除失败:', error);
+        alert('删除失败: ' + error);
+        return false;
+    }
+}
+
+async function handleRenameFile(oldPath: string, newName: string): Promise<string | null> {
+    try {
+        const newPath = await WailsRenameFile(oldPath, newName);
+        return newPath || null;
+    } catch (error) {
+        console.error('重命名失败:', error);
+        alert('重命名失败: ' + error);
+        return null;
+    }
+}
+
+async function handleNewFolderInWorkspace() {
+    if (!currentWorkspace) {
+        alert('请先选择工作空间');
         return;
     }
+    const folderName = prompt('输入文件夹名：');
+    if (!folderName) return;
 
-    files.forEach(file => {
-        const fileItem = document.createElement('div');
-        fileItem.className = 'file-item';
-        if (currentFile && currentFile.path === file.path) {
-            fileItem.classList.add('active');
-        }
-
-        fileItem.innerHTML = `
-            <div class="file-item-title">${file.title}</div>
-            <div class="file-item-path">${file.path}</div>
-        `;
-
-        fileItem.addEventListener('click', async () => {
-            if (isDirty) {
-                const confirmed = confirm('当前文件未保存，是否继续？');
-                if (!confirmed) return;
-            }
-
-            try {
-                const loadedFile = await LoadFileContent(file.path);
-                if (loadedFile) {
-                    currentFile = loadedFile;
-                    editor.setContent(loadedFile.content);
-                    updateFileTitle();
-                    updateWordCount();
-                    updateSaveStatus(true);
-
-                    document.querySelectorAll('.file-item').forEach(item => {
-                        item.classList.remove('active');
-                    });
-                    fileItem.classList.add('active');
-                }
-            } catch (error) {
-                console.error('加载文件失败:', error);
-                alert('加载文件失败: ' + error);
-            }
-        });
-
-        recentFilesContainer.appendChild(fileItem);
-    });
+    const result = await handleCreateFolder(currentWorkspace, folderName);
+    if (result) {
+        await refreshFileTree();
+    }
 }
 
 // ============ 事件监听 ============
 
-// 工具栏按钮事件
 saveBtn.addEventListener('click', handleSave);
 newFileBtn.addEventListener('click', handleNewFile);
 openFileBtn.addEventListener('click', handleOpen);
 toggleSidebarBtn.addEventListener('click', toggleSidebar);
 widthModeBtn.addEventListener('click', toggleWidthMode);
-if (themeToggleBtn) {
-    themeToggleBtn.addEventListener('click', toggleTheme);
-}
+if (themeToggleBtn) themeToggleBtn.addEventListener('click', toggleTheme);
+if (fontSizeBtn) fontSizeBtn.addEventListener('click', toggleFontSizePopup);
+if (workspaceBtn) workspaceBtn.addEventListener('click', handleSelectWorkspace);
+if (newFolderBtn) newFolderBtn.addEventListener('click', handleNewFolderInWorkspace);
+if (refreshTreeBtn) refreshTreeBtn.addEventListener('click', refreshFileTree);
+
+// 字体大小选项
+fontSizePopup?.querySelectorAll('.popup-item').forEach(item => {
+    item.addEventListener('click', () => {
+        const size = item.getAttribute('data-size') as 'small' | 'medium' | 'large';
+        if (size) setFontSize(size);
+    });
+});
 
 // ============ 初始化 ============
 async function init() {
-    // 创建编辑器
     editor = createEditor({
         container: editorContainer,
         onSave: handleSave,
@@ -279,12 +380,20 @@ async function init() {
             updateSaveStatus(false);
             updateFileTitle();
         },
-        onCursorMove: () => {
-            // 可以在这里更新光标位置信息
-        }
+        onCursorMove: () => {}
     });
 
-    // 加载配置
+    // 初始化文件树
+    fileTree = new FileTree({
+        container: fileTreeContainer,
+        onFileSelect: handleFileSelect,
+        onCreateFile: handleCreateFile,
+        onCreateFolder: handleCreateFolder,
+        onDeleteFile: handleDeleteFile,
+        onRenameFile: handleRenameFile,
+        onRefresh: refreshFileTree
+    });
+
     try {
         const config = await GetConfig();
         if (config) {
@@ -293,27 +402,27 @@ async function init() {
 
             editorWidthMode = (config.editor_width as 'narrow' | 'medium' | 'wide') || 'medium';
             editorContainer.classList.add(`width-${editorWidthMode}`);
-            const modeNames = { 'narrow': '窄', 'medium': '中', 'wide': '宽' };
-            widthModeBtn.textContent = `宽度: ${modeNames[editorWidthMode]}`;
+
+            // 恢复上次的工作空间
+            if (config.last_workspace) {
+                currentWorkspace = config.last_workspace;
+                updateWorkspaceDisplay();
+                await refreshFileTree();
+            }
         }
     } catch (error) {
         console.error('加载配置失败:', error);
         applyTheme('light');
         editorContainer.classList.add('width-medium');
-        widthModeBtn.textContent = '宽度: 中';
     }
 
-    // 启动自动保存
+    // 默认字体大小
+    editorContainer.classList.add('font-medium');
+
     startAutoSave();
-
-    // 加载最近文件
-    loadRecentFiles();
-
-    // 聚焦编辑器
     editor.focus();
 
-    console.log('小说写作器已启动（Typora 风格编辑器）');
+    console.log('小说写作器已启动');
 }
 
-// 页面加载完成后初始化
 init();

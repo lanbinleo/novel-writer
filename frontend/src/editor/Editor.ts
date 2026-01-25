@@ -1,6 +1,6 @@
 // 编辑器核心类 - Typora 风格所见即所得编辑器
 
-import { markdownToHtml, htmlToMarkdown, getPlainText, isInFormat } from './MarkdownParser';
+import { markdownToHtml, htmlToMarkdown, getPlainText, isInFormat, convertMarkdownInPlace } from './MarkdownParser';
 import { getSelectionOffset, restoreSelection, hasSelection } from './Selection';
 import { createDefaultShortcuts, ShortcutManager } from './Shortcuts';
 
@@ -128,6 +128,9 @@ export class Editor {
 
     // 处理内容变化
     private handleContentChange(): void {
+        // 尝试实时转换 Markdown 语法
+        convertMarkdownInPlace(this.container);
+
         // 使用防抖来避免频繁更新
         if (this.debounceTimer) {
             clearTimeout(this.debounceTimer);
