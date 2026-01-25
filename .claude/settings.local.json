@@ -11,7 +11,9 @@
       "Bash(timeout:*)",
       "Bash(npm install html2canvas)",
       "Bash(go get:*)",
-      "Bash(go build:*)"
+      "Bash(go build:*)",
+      "Bash(wails generate:*)",
+      "Bash(npm run build)"
     ],
     "deny": [],
     "ask": []
