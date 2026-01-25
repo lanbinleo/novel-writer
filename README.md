@@ -1,19 +1,86 @@
-# README
+# iNovel
 
-## About
+**让写作回归纯粹。**
 
-This is the official Wails Vanilla-TS template.
+一款为创作者打造的沉浸式写作工具。无边框、无干扰、无负担。
 
-You can configure the project by editing `wails.json`. More information about the project settings can be found
-here: https://wails.io/docs/reference/project-config
+![夜间模式](docs/image2.png)
 
-## Live Development
 
-To run in live development mode, run `wails dev` in the project directory. This will run a Vite development
-server that will provide very fast hot reload of your frontend changes. If you want to develop in a browser
-and have access to your Go methods, there is also a dev server that runs on http://localhost:34115. Connect
-to this in your browser, and you can call your Go code from devtools.
+## 为什么选择 iNovel？
 
-## Building
+写作软件不应该成为创作的障碍。
 
-To build a redistributable, production mode package, use `wails build`.
+市面上的编辑器要么功能臃肿，要么界面丑陋，要么总在分散你的注意力。iNovel 只做一件事：**让你专注于文字本身**。
+
+- **所见即所得** — Typora 风格的实时渲染，写 Markdown 像写文档一样自然
+- **极简界面** — 无边框窗口，沉浸式体验，你的屏幕只有文字
+- **中文优先** — 首行缩进、段落间距，为中文排版精心调校
+- **轻量快速** — Go + TypeScript 构建，启动即用，不吃内存
+
+![日间模式](docs/image3.png)
+
+
+## 核心功能
+
+### 编辑体验
+- 实时 Markdown 渲染（标题、加粗、斜体、列表...）
+- 首行自动识别为标题，加粗放大显示
+- 三档编辑器宽度：窄 / 中 / 宽
+- 三档字体大小：小 / 中 / 大
+- 30 秒自动保存，永不丢稿
+
+### 工作空间
+- `.ins` 工作空间文件，一键恢复写作环境
+- 多文件夹管理，小说分卷、系列作品轻松组织
+- 文件树拖拽排序
+- 启动时自动加载上次的工作空间
+
+### 系统集成
+- 系统托盘常驻，随时唤起
+- 单实例运行，不会重复打开
+- 亮色 / 暗色主题，跟随你的心情
+
+### 导出
+- 导出为 TXT 纯文本
+- 导出为长图（适合分享到社交媒体）
+
+
+## 快捷键
+
+| 快捷键 | 功能 |
+|--------|------|
+| `Ctrl + S` | 保存 |
+| `Ctrl + B` | 加粗 |
+| `Ctrl + I` | 斜体 |
+| `Ctrl + N` | 新建文件 |
+| `Ctrl + O` | 打开文件 |
+
+
+## 技术栈
+
+- **后端**: Go + [Wails v2](https://wails.io/)
+- **前端**: TypeScript + Vanilla JS
+- **托盘**: [energye/systray](https://github.com/energye/systray)
+- **截图**: html2canvas
+
+
+## 开发
+
+```bash
+# 开发模式（热重载）
+wails dev
+
+# 构建生产版本
+wails build
+
+# 前端依赖
+cd frontend && npm install
+```
+
+
+## 开源协议
+
+MIT License
+
+> *"写作是孤独的旅程，但工具不应该让它更孤独。"*
