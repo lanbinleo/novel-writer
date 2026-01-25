@@ -1,7 +1,10 @@
 import './style.css';
 
 // 导入Wails运行时
-import { OpenFile, SaveFile, GetRecentFiles, LoadFileContent } from '../wailsjs/go/main/App';
+import { OpenFile, SaveFile, GetRecentFiles, LoadFileContent, GetConfig, SetTheme, SetEditorWidth } from '../wailsjs/go/main/App';
+
+// 导入编辑器
+import { Editor, createEditor } from './editor/Editor';
 
 // ============ 类型定义 ============
 interface FileInfo {
@@ -12,13 +15,15 @@ interface FileInfo {
 
 // ============ 全局状态 ============
 let currentFile: FileInfo | null = null;
-let isDirty = false; // 是否有未保存的更改
+let isDirty = false;
 let autoSaveTimer: number | null = null;
-const AUTO_SAVE_INTERVAL = 30000; // 30秒自动保存
-let editorWidthMode: 'narrow' | 'medium' | 'wide' = 'medium'; // 编辑器宽度模式
+const AUTO_SAVE_INTERVAL = 30000;
+let editorWidthMode: 'narrow' | 'medium' | 'wide' = 'medium';
+let currentTheme: 'light' | 'dark' = 'light';
+let editor: Editor;
 
 // ============ DOM 元素 ============
-const editor = document.getElementById('editor') as HTMLTextAreaElement;
+const editorContainer = document.getElementById('editor') as HTMLDivElement;
 const fileTitle = document.getElementById('file-title') as HTMLSpanElement;
 const saveStatus = document.getElementById('save-status') as HTMLSpanElement;
 const wordCount = document.getElementById('word-count') as HTMLSpanElement;
@@ -27,64 +32,15 @@ const newFileBtn = document.getElementById('new-file-btn') as HTMLButtonElement;
 const openFileBtn = document.getElementById('open-file-btn') as HTMLButtonElement;
 const toggleSidebarBtn = document.getElementById('toggle-sidebar-btn') as HTMLButtonElement;
 const widthModeBtn = document.getElementById('width-mode-btn') as HTMLButtonElement;
+const themeToggleBtn = document.getElementById('theme-toggle-btn') as HTMLButtonElement;
 const sidebar = document.getElementById('sidebar') as HTMLDivElement;
 const recentFilesContainer = document.getElementById('recent-files') as HTMLDivElement;
 
-// ============ 编辑器核心功能 ============
-
-// 自动缩进：按回车时创建空行 + 缩进行
-function handleIndent(e: KeyboardEvent) {
-    if (e.key === 'Enter') {
-        e.preventDefault();
-
-        const textarea = e.target as HTMLTextAreaElement;
-        const cursorPos = textarea.selectionStart;
-        const text = textarea.value;
-
-        // 插入：空行 + 缩进行（两个全角空格）
-        const insertion = '\n\n　　';
-        const before = text.substring(0, cursorPos);
-        const after = text.substring(cursorPos);
-        textarea.value = before + insertion + after;
-        textarea.selectionStart = textarea.selectionEnd = cursorPos + insertion.length;
-
-        // 触发输入事件，更新字数统计
-        textarea.dispatchEvent(new Event('input'));
-
-        // 智能滚动
-        scrollToKeepCursorInView();
-    }
-}
-
-// 智能滚动：保持光标在视野上方 1/3 处
-function scrollToKeepCursorInView() {
-    const textarea = editor;
-    const cursorPos = textarea.selectionStart;
-
-    // 计算光标所在行号
-    const text = textarea.value.substring(0, cursorPos);
-    const lines = text.split('\n');
-    const currentLineNumber = lines.length;
-
-    // 获取样式参数
-    const lineHeight = parseFloat(getComputedStyle(textarea).lineHeight);
-    const paddingTop = 40;
-    const viewportHeight = textarea.clientHeight;
-
-    // 计算光标的绝对位置（从 textarea 内容顶部算起）
-    const cursorContentPosition = (currentLineNumber - 1) * lineHeight;
-
-    // 计算目标滚动位置：光标位置 + paddingTop - 视野的1/3
-    const targetScrollTop = paddingTop + cursorContentPosition - (viewportHeight / 3);
-
-    // 执行滚动（避免负值）
-    textarea.scrollTop = Math.max(0, targetScrollTop);
-}
+// ============ 编辑器辅助功能 ============
 
 // 更新字数统计
 function updateWordCount() {
-    const text = editor.value;
-    const count = text.length;
+    const count = editor.getWordCount();
     wordCount.textContent = `${count} 字`;
 }
 
@@ -106,8 +62,8 @@ function updateFileTitle() {
         const fileName = currentFile.path.split(/[/\\]/).pop() || '未命名文档';
         fileTitle.textContent = fileName;
     } else {
-        // 使用首行作为标题
-        const firstLine = editor.value.split('\n')[0].trim();
+        const content = editor.getPlainText();
+        const firstLine = content.split('\n')[0].trim();
         fileTitle.textContent = firstLine || '未命名文档';
     }
 }
@@ -116,14 +72,12 @@ function updateFileTitle() {
 
 // 新建文件
 async function handleNewFile() {
-    // 如果当前有未保存的更改，提示用户
     if (isDirty) {
         const confirmed = confirm('当前文件未保存，是否继续？');
         if (!confirmed) return;
     }
 
-    // 清空编辑器
-    editor.value = '';
+    editor.clear();
     currentFile = null;
     updateFileTitle();
     updateWordCount();
@@ -133,18 +87,16 @@ async function handleNewFile() {
 
 // 保存文件
 async function handleSave() {
-    const content = editor.value;
+    const content = editor.getContent();
 
     try {
         const path = currentFile?.path || '';
         const savedPath = await SaveFile(path, content);
 
         if (!savedPath) {
-            // 用户取消了保存
             return;
         }
 
-        // 更新当前文件信息
         const firstLine = content.split('\n')[0].trim() || '未命名';
         currentFile = {
             path: savedPath,
@@ -154,8 +106,6 @@ async function handleSave() {
 
         updateFileTitle();
         updateSaveStatus(true);
-
-        // 重新加载最近文件列表
         await loadRecentFiles();
     } catch (error) {
         console.error('保存失败:', error);
@@ -165,7 +115,6 @@ async function handleSave() {
 
 // 打开文件
 async function handleOpen() {
-    // 如果当前有未保存的更改，提示用户
     if (isDirty) {
         const confirmed = confirm('当前文件未保存，是否继续？');
         if (!confirmed) return;
@@ -175,12 +124,10 @@ async function handleOpen() {
         const fileInfo = await OpenFile();
         if (fileInfo) {
             currentFile = fileInfo;
-            editor.value = fileInfo.content;
+            editor.setContent(fileInfo.content);
             updateFileTitle();
             updateWordCount();
             updateSaveStatus(true);
-
-            // 重新加载最近文件列表
             await loadRecentFiles();
         }
     } catch (error) {
@@ -196,7 +143,7 @@ function startAutoSave() {
     }
 
     autoSaveTimer = window.setInterval(() => {
-        if (isDirty && editor.value.trim() !== '') {
+        if (isDirty && editor.getPlainText().trim() !== '') {
             handleSave();
         }
     }, AUTO_SAVE_INTERVAL);
@@ -208,24 +155,43 @@ function toggleSidebar() {
 }
 
 // 切换宽度模式
-function toggleWidthMode() {
+async function toggleWidthMode() {
     const modes: Array<'narrow' | 'medium' | 'wide'> = ['narrow', 'medium', 'wide'];
     const currentIndex = modes.indexOf(editorWidthMode);
     const nextIndex = (currentIndex + 1) % modes.length;
     editorWidthMode = modes[nextIndex];
 
-    // 移除所有宽度模式类
-    editor.classList.remove('width-narrow', 'width-medium', 'width-wide');
-    // 添加新的宽度模式类
-    editor.classList.add(`width-${editorWidthMode}`);
+    editorContainer.classList.remove('width-narrow', 'width-medium', 'width-wide');
+    editorContainer.classList.add(`width-${editorWidthMode}`);
 
-    // 更新按钮文字
-    const modeNames = {
-        'narrow': '窄',
-        'medium': '中',
-        'wide': '宽'
-    };
+    const modeNames = { 'narrow': '窄', 'medium': '中', 'wide': '宽' };
     widthModeBtn.textContent = `宽度: ${modeNames[editorWidthMode]}`;
+
+    try {
+        await SetEditorWidth(editorWidthMode);
+    } catch (error) {
+        console.error('保存宽度配置失败:', error);
+    }
+}
+
+// 切换主题
+async function toggleTheme() {
+    currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+    applyTheme(currentTheme);
+
+    try {
+        await SetTheme(currentTheme);
+    } catch (error) {
+        console.error('保存主题配置失败:', error);
+    }
+}
+
+// 应用主题
+function applyTheme(theme: 'light' | 'dark') {
+    document.documentElement.setAttribute('data-theme', theme);
+    if (themeToggleBtn) {
+        themeToggleBtn.textContent = theme === 'light' ? '☀️ 亮色' : '🌙 暗色';
+    }
 }
 
 // 加载最近文件列表
@@ -244,7 +210,7 @@ function renderRecentFiles(files: FileInfo[]) {
     recentFilesContainer.innerHTML = '';
 
     if (files.length === 0) {
-        recentFilesContainer.innerHTML = '<div style="padding: 15px; color: #666; text-align: center;">暂无最近文件</div>';
+        recentFilesContainer.innerHTML = '<div style="padding: 15px; color: var(--text-muted); text-align: center;">暂无最近文件</div>';
         return;
     }
 
@@ -261,23 +227,20 @@ function renderRecentFiles(files: FileInfo[]) {
         `;
 
         fileItem.addEventListener('click', async () => {
-            // 如果当前有未保存的更改，提示用户
             if (isDirty) {
                 const confirmed = confirm('当前文件未保存，是否继续？');
                 if (!confirmed) return;
             }
 
             try {
-                // 加载选中的文件内容
                 const loadedFile = await LoadFileContent(file.path);
                 if (loadedFile) {
                     currentFile = loadedFile;
-                    editor.value = loadedFile.content;
+                    editor.setContent(loadedFile.content);
                     updateFileTitle();
                     updateWordCount();
                     updateSaveStatus(true);
 
-                    // 更新激活状态
                     document.querySelectorAll('.file-item').forEach(item => {
                         item.classList.remove('active');
                     });
@@ -295,62 +258,61 @@ function renderRecentFiles(files: FileInfo[]) {
 
 // ============ 事件监听 ============
 
-// 编辑器输入事件
-editor.addEventListener('input', () => {
-    updateWordCount();
-    updateSaveStatus(false);
-    updateFileTitle();
-});
-
-// 编辑器按键事件（处理缩进和滚动）
-editor.addEventListener('keydown', handleIndent);
-editor.addEventListener('keyup', () => {
-    // 延迟一点执行滚动，确保DOM已更新
-    setTimeout(scrollToKeepCursorInView, 10);
-});
-
 // 工具栏按钮事件
 saveBtn.addEventListener('click', handleSave);
 newFileBtn.addEventListener('click', handleNewFile);
 openFileBtn.addEventListener('click', handleOpen);
 toggleSidebarBtn.addEventListener('click', toggleSidebar);
 widthModeBtn.addEventListener('click', toggleWidthMode);
-
-// Ctrl+S 快捷键
-document.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.key === 's') {
-        e.preventDefault();
-        handleSave();
-    }
-});
-
-// 初始化编辑器滚动空间
-function initEditorPadding() {
-    // 设置足够大的 padding-bottom，确保始终有足够空间滚动
-    const viewportHeight = editor.clientHeight;
-    const paddingBottom = Math.floor(viewportHeight * 0.80); // 3/4 视口高度
-    editor.style.paddingBottom = `${paddingBottom}px`;
+if (themeToggleBtn) {
+    themeToggleBtn.addEventListener('click', toggleTheme);
 }
 
 // ============ 初始化 ============
-function init() {
+async function init() {
+    // 创建编辑器
+    editor = createEditor({
+        container: editorContainer,
+        onSave: handleSave,
+        onChange: (_content) => {
+            updateWordCount();
+            updateSaveStatus(false);
+            updateFileTitle();
+        },
+        onCursorMove: () => {
+            // 可以在这里更新光标位置信息
+        }
+    });
+
+    // 加载配置
+    try {
+        const config = await GetConfig();
+        if (config) {
+            currentTheme = (config.theme as 'light' | 'dark') || 'light';
+            applyTheme(currentTheme);
+
+            editorWidthMode = (config.editor_width as 'narrow' | 'medium' | 'wide') || 'medium';
+            editorContainer.classList.add(`width-${editorWidthMode}`);
+            const modeNames = { 'narrow': '窄', 'medium': '中', 'wide': '宽' };
+            widthModeBtn.textContent = `宽度: ${modeNames[editorWidthMode]}`;
+        }
+    } catch (error) {
+        console.error('加载配置失败:', error);
+        applyTheme('light');
+        editorContainer.classList.add('width-medium');
+        widthModeBtn.textContent = '宽度: 中';
+    }
+
     // 启动自动保存
     startAutoSave();
 
     // 加载最近文件
     loadRecentFiles();
 
-    // 初始化宽度模式
-    editor.classList.add('width-medium');
-    widthModeBtn.textContent = '宽度: 中';
-
-    // 初始化编辑器滚动空间
-    initEditorPadding();
-
     // 聚焦编辑器
     editor.focus();
 
-    console.log('小说写作器已启动');
+    console.log('小说写作器已启动（Typora 风格编辑器）');
 }
 
 // 页面加载完成后初始化

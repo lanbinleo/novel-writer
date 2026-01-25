@@ -16,10 +16,11 @@
         <div class="toolbar-right">
             <span id="word-count" class="word-count">0 字</span>
             <button id="width-mode-btn" class="toolbar-btn">宽度: 中</button>
-            <button id="save-btn" class="toolbar-btn">保存 (Ctrl+S)</button>
+            <button id="theme-toggle-btn" class="toolbar-btn">☀️ 亮色</button>
+            <button id="save-btn" class="toolbar-btn">保存</button>
             <button id="new-file-btn" class="toolbar-btn">新建</button>
             <button id="open-file-btn" class="toolbar-btn">打开</button>
-            <button id="toggle-sidebar-btn" class="toolbar-btn">切换侧栏</button>
+            <button id="toggle-sidebar-btn" class="toolbar-btn">侧栏</button>
         </div>
     </div>
 
@@ -27,15 +28,11 @@
     <div class="main-container">
         <!-- 左侧编辑区 -->
         <div class="editor-container">
-            <textarea
+            <div
                 id="editor"
                 class="editor"
-                placeholder="开始写作..."
-                spellcheck="false"
-                autocomplete="off"
-                autocorrect="off"
-                autocapitalize="off"
-            ></textarea>
+                data-placeholder="开始写作..."
+            ></div>
         </div>
 
         <!-- 右侧文件列表 -->

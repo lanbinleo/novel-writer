@@ -31,7 +31,10 @@ type RecentFile struct {
 
 // Config 配置文件
 type Config struct {
-	RecentFiles []RecentFile `json:"recent_files"`
+	RecentFiles   []RecentFile `json:"recent_files"`
+	Theme         string       `json:"theme"`          // "light" 或 "dark"
+	LastWorkspace string       `json:"last_workspace"` // 最近打开的工作空间路径
+	EditorWidth   string       `json:"editor_width"`   // "narrow", "medium", "wide"
 }
 
 // NewApp creates a new App application struct
@@ -344,4 +347,44 @@ func sanitizeFilename(name string) string {
 	}
 
 	return string(result)
+}
+
+// GetConfig 获取配置（暴露给前端）
+func (a *App) GetConfig() (*Config, error) {
+	config, err := a.loadConfig()
+	if err != nil {
+		return &Config{
+			RecentFiles: []RecentFile{},
+			Theme:       "light",
+			EditorWidth: "medium",
+		}, nil
+	}
+	// 设置默认值
+	if config.Theme == "" {
+		config.Theme = "light"
+	}
+	if config.EditorWidth == "" {
+		config.EditorWidth = "medium"
+	}
+	return config, nil
+}
+
+// SetTheme 设置主题
+func (a *App) SetTheme(theme string) error {
+	config, err := a.loadConfig()
+	if err != nil {
+		config = &Config{RecentFiles: []RecentFile{}}
+	}
+	config.Theme = theme
+	return a.saveConfig(config)
+}
+
+// SetEditorWidth 设置编辑器宽度
+func (a *App) SetEditorWidth(width string) error {
+	config, err := a.loadConfig()
+	if err != nil {
+		config = &Config{RecentFiles: []RecentFile{}}
+	}
+	config.EditorWidth = width
+	return a.saveConfig(config)
 }
