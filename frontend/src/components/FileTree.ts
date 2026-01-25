@@ -23,7 +23,6 @@ export interface FileTreeOptions {
 export class FileTree {
     private container: HTMLElement;
     private options: FileTreeOptions;
-    private rootNode: FileTreeNode | null = null;
     private rootNodes: FileTreeNode[] = []; // 支持多根节点
     private expandedPaths: Set<string> = new Set();
     private selectedPath: string | null = null;
@@ -38,7 +37,6 @@ export class FileTree {
     }
 
     setData(node: FileTreeNode) {
-        this.rootNode = node;
         this.rootNodes = [node];
         this.expandedPaths.add(node.path); // 默认展开根目录
         this.render();
@@ -47,7 +45,6 @@ export class FileTree {
     // 设置多个根节点
     setMultipleRoots(nodes: FileTreeNode[]) {
         this.rootNodes = nodes;
-        this.rootNode = nodes.length > 0 ? nodes[0] : null;
         // 默认展开所有根目录
         nodes.forEach(node => this.expandedPaths.add(node.path));
         this.render();

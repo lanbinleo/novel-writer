@@ -74,6 +74,10 @@ export function SaveFile(arg1, arg2) {
   return window['go']['main']['App']['SaveFile'](arg1, arg2);
 }
 
+export function SaveImageData(arg1, arg2) {
+  return window['go']['main']['App']['SaveImageData'](arg1, arg2);
+}
+
 export function SaveWorkspace(arg1) {
   return window['go']['main']['App']['SaveWorkspace'](arg1);
 }

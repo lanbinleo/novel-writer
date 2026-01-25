@@ -1,7 +1,7 @@
 import './style.css';
 
 // 导入Wails运行时
-import { OpenFile, SaveFile, LoadFileContent, GetConfig, SetTheme, SetEditorWidth, GetFileTree, CreateFile as WailsCreateFile, CreateFolder as WailsCreateFolder, DeleteFile as WailsDeleteFile, RenameFile as WailsRenameFile, MoveFile as WailsMoveFile, WindowMinimize, WindowMaximize, WindowClose, SaveWorkspace, OpenWorkspace, AddFolderToWorkspace, GetMultiFolderFileTree, ExportAsTxt, ExportAsImagePath } from '../wailsjs/go/main/App';
+import { OpenFile, SaveFile, LoadFileContent, GetConfig, SetTheme, SetEditorWidth, CreateFile as WailsCreateFile, CreateFolder as WailsCreateFolder, DeleteFile as WailsDeleteFile, RenameFile as WailsRenameFile, MoveFile as WailsMoveFile, WindowMinimize, WindowMaximize, WindowClose, SaveWorkspace, OpenWorkspace, AddFolderToWorkspace, GetMultiFolderFileTree, ExportAsTxt, ExportAsImagePath, SaveImageData } from '../wailsjs/go/main/App';
 
 // 导入编辑器
 import { Editor, createEditor } from './editor/Editor';
@@ -327,27 +327,19 @@ async function handleExportImage() {
                 return;
             }
 
-            const arrayBuffer = await blob.arrayBuffer();
-            const uint8Array = new Uint8Array(arrayBuffer);
-
-            // 通过 Wails 保存文件
-            const fs = (window as any).go?.main?.App;
-            if (fs) {
-                // 使用 fetch 发送到后端保存
-                // 由于 Wails 不直接支持二进制传输，我们用 base64
-                const base64 = btoa(String.fromCharCode(...uint8Array));
-                // 这里需要后端支持，暂时用浏览器下载
-            }
-
-            // 备用方案：浏览器下载
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = savePath.split(/[/\\]/).pop() || 'export.png';
-            a.click();
-            URL.revokeObjectURL(url);
-
-            await showConfirmModal('导出成功', '图片已生成');
+            // 转换为 base64
+            const reader = new FileReader();
+            reader.onloadend = async () => {
+                const base64 = (reader.result as string).split(',')[1];
+                try {
+                    await SaveImageData(savePath, base64);
+                    await showConfirmModal('导出成功', `图片已保存到：${savePath}`);
+                } catch (error) {
+                    console.error('保存图片失败:', error);
+                    alert('保存图片失败: ' + error);
+                }
+            };
+            reader.readAsDataURL(blob);
         }, 'image/png');
 
     } catch (error) {

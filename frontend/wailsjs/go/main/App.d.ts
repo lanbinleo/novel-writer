@@ -38,6 +38,8 @@ export function RenameFile(arg1:string,arg2:string):Promise<string>;
 
 export function SaveFile(arg1:string,arg2:string):Promise<string>;
 
+export function SaveImageData(arg1:string,arg2:string):Promise<void>;
+
 export function SaveWorkspace(arg1:main.Workspace):Promise<string>;
 
 export function SelectWorkspace():Promise<string>;
