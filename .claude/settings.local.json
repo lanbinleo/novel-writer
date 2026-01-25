@@ -9,7 +9,9 @@
       "Bash(npm install)",
       "Bash(wails dev)",
       "Bash(timeout:*)",
-      "Bash(npm install html2canvas)"
+      "Bash(npm install html2canvas)",
+      "Bash(go get:*)",
+      "Bash(go build:*)"
     ],
     "deny": [],
     "ask": []
