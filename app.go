@@ -48,6 +48,13 @@ func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 }
 
+// beforeClose is called when the window is about to close
+func (a *App) beforeClose(ctx context.Context) bool {
+	// 返回 false 允许关闭（隐藏到托盘）
+	// 返回 true 阻止关闭
+	return false
+}
+
 // getConfigPath 获取配置文件路径
 func (a *App) getConfigPath() (string, error) {
 	homeDir, err := os.UserHomeDir()
@@ -387,4 +394,422 @@ func (a *App) SetEditorWidth(width string) error {
 	}
 	config.EditorWidth = width
 	return a.saveConfig(config)
+}
+
+// ============ 工作空间和文件树 ============
+
+// FileTreeNode 文件树节点
+type FileTreeNode struct {
+	Name     string         `json:"name"`
+	Path     string         `json:"path"`
+	IsDir    bool           `json:"is_dir"`
+	Children []FileTreeNode `json:"children,omitempty"`
+}
+
+// SelectWorkspace 选择工作空间目录
+func (a *App) SelectWorkspace() (string, error) {
+	dirPath, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "选择工作空间",
+	})
+	if err != nil {
+		return "", err
+	}
+	if dirPath == "" {
+		return "", nil
+	}
+
+	// 保存到配置
+	config, err := a.loadConfig()
+	if err != nil {
+		config = &Config{RecentFiles: []RecentFile{}}
+	}
+	config.LastWorkspace = dirPath
+	a.saveConfig(config)
+
+	return dirPath, nil
+}
+
+// GetFileTree 获取文件树
+func (a *App) GetFileTree(rootPath string) (*FileTreeNode, error) {
+	info, err := os.Stat(rootPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if !info.IsDir() {
+		return nil, os.ErrInvalid
+	}
+
+	return a.buildFileTree(rootPath, info.Name(), 3) // 最多3层深度
+}
+
+// buildFileTree 递归构建文件树
+func (a *App) buildFileTree(path string, name string, maxDepth int) (*FileTreeNode, error) {
+	node := &FileTreeNode{
+		Name:  name,
+		Path:  path,
+		IsDir: true,
+	}
+
+	if maxDepth <= 0 {
+		return node, nil
+	}
+
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return node, nil // 无法读取目录，返回空节点
+	}
+
+	for _, entry := range entries {
+		// 跳过隐藏文件
+		if entry.Name()[0] == '.' {
+			continue
+		}
+
+		childPath := filepath.Join(path, entry.Name())
+
+		if entry.IsDir() {
+			childNode, _ := a.buildFileTree(childPath, entry.Name(), maxDepth-1)
+			if childNode != nil {
+				node.Children = append(node.Children, *childNode)
+			}
+		} else {
+			// 只显示 txt 和 md 文件
+			ext := filepath.Ext(entry.Name())
+			if ext == ".txt" || ext == ".md" {
+				node.Children = append(node.Children, FileTreeNode{
+					Name:  entry.Name(),
+					Path:  childPath,
+					IsDir: false,
+				})
+			}
+		}
+	}
+
+	return node, nil
+}
+
+// CreateFile 创建新文件
+func (a *App) CreateFile(dirPath string, fileName string) (string, error) {
+	// 确保文件名有扩展名
+	if filepath.Ext(fileName) == "" {
+		fileName = fileName + ".txt"
+	}
+
+	filePath := filepath.Join(dirPath, fileName)
+
+	// 检查文件是否已存在
+	if _, err := os.Stat(filePath); err == nil {
+		return "", os.ErrExist
+	}
+
+	// 创建空文件
+	file, err := os.Create(filePath)
+	if err != nil {
+		return "", err
+	}
+	file.Close()
+
+	return filePath, nil
+}
+
+// CreateFolder 创建新文件夹
+func (a *App) CreateFolder(parentPath string, folderName string) (string, error) {
+	folderPath := filepath.Join(parentPath, folderName)
+
+	// 检查文件夹是否已存在
+	if _, err := os.Stat(folderPath); err == nil {
+		return "", os.ErrExist
+	}
+
+	if err := os.Mkdir(folderPath, 0755); err != nil {
+		return "", err
+	}
+
+	return folderPath, nil
+}
+
+// DeleteFile 删除文件或文件夹
+func (a *App) DeleteFile(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+
+	if info.IsDir() {
+		return os.RemoveAll(path)
+	}
+	return os.Remove(path)
+}
+
+// RenameFile 重命名文件或文件夹
+func (a *App) RenameFile(oldPath string, newName string) (string, error) {
+	dir := filepath.Dir(oldPath)
+	newPath := filepath.Join(dir, newName)
+
+	// 检查新路径是否已存在
+	if _, err := os.Stat(newPath); err == nil {
+		return "", os.ErrExist
+	}
+
+	if err := os.Rename(oldPath, newPath); err != nil {
+		return "", err
+	}
+
+	return newPath, nil
+}
+
+// SetLastWorkspace 设置最后打开的工作空间
+func (a *App) SetLastWorkspace(path string) error {
+	config, err := a.loadConfig()
+	if err != nil {
+		config = &Config{RecentFiles: []RecentFile{}}
+	}
+	config.LastWorkspace = path
+	return a.saveConfig(config)
+}
+
+// ============ 窗口控制 ============
+
+// WindowMinimize 最小化窗口
+func (a *App) WindowMinimize() {
+	runtime.WindowMinimise(a.ctx)
+}
+
+// WindowMaximize 最大化/还原窗口
+func (a *App) WindowMaximize() {
+	runtime.WindowToggleMaximise(a.ctx)
+}
+
+// WindowClose 关闭窗口（隐藏到托盘）
+func (a *App) WindowClose() {
+	runtime.WindowHide(a.ctx)
+}
+
+// WindowQuit 完全退出应用
+func (a *App) WindowQuit() {
+	runtime.Quit(a.ctx)
+}
+
+// WindowShow 显示窗口
+func (a *App) WindowShow() {
+	runtime.WindowShow(a.ctx)
+}
+
+// WindowIsMaximized 检查窗口是否最大化
+func (a *App) WindowIsMaximized() bool {
+	return runtime.WindowIsMaximised(a.ctx)
+}
+
+// ============ 工作空间 (.ins 文件) ============
+
+// Workspace 工作空间配置
+type Workspace struct {
+	Name    string   `json:"name"`
+	Folders []string `json:"folders"` // 多个文件夹路径
+}
+
+// SaveWorkspace 保存工作空间配置到 .ins 文件
+func (a *App) SaveWorkspace(workspace Workspace) (string, error) {
+	// 弹出保存对话框
+	savePath, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title:           "保存工作空间",
+		DefaultFilename: workspace.Name + ".ins",
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: "INovelSpace 工作空间 (*.ins)",
+				Pattern:     "*.ins",
+			},
+		},
+	})
+
+	if err != nil {
+		return "", err
+	}
+
+	if savePath == "" {
+		return "", nil
+	}
+
+	// 序列化为 JSON
+	data, err := json.MarshalIndent(workspace, "", "  ")
+	if err != nil {
+		return "", err
+	}
+
+	// 写入文件
+	if err := os.WriteFile(savePath, data, 0644); err != nil {
+		return "", err
+	}
+
+	return savePath, nil
+}
+
+// OpenWorkspace 打开 .ins 工作空间文件
+func (a *App) OpenWorkspace() (*Workspace, error) {
+	// 弹出文件选择对话框
+	filePath, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "打开工作空间",
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: "INovelSpace 工作空间 (*.ins)",
+				Pattern:     "*.ins",
+			},
+		},
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	if filePath == "" {
+		return nil, nil
+	}
+
+	return a.LoadWorkspaceFile(filePath)
+}
+
+// LoadWorkspaceFile 加载指定路径的工作空间文件
+func (a *App) LoadWorkspaceFile(filePath string) (*Workspace, error) {
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return nil, err
+	}
+
+	var workspace Workspace
+	if err := json.Unmarshal(data, &workspace); err != nil {
+		return nil, err
+	}
+
+	// 保存到最近工作空间
+	config, _ := a.loadConfig()
+	if config != nil {
+		config.LastWorkspace = filePath
+		a.saveConfig(config)
+	}
+
+	return &workspace, nil
+}
+
+// AddFolderToWorkspace 添加文件夹到工作空间
+func (a *App) AddFolderToWorkspace() (string, error) {
+	dirPath, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "添加文件夹",
+	})
+	if err != nil {
+		return "", err
+	}
+	return dirPath, nil
+}
+
+// GetMultiFolderFileTree 获取多文件夹的文件树
+func (a *App) GetMultiFolderFileTree(folders []string) ([]FileTreeNode, error) {
+	var trees []FileTreeNode
+
+	for _, folder := range folders {
+		info, err := os.Stat(folder)
+		if err != nil {
+			continue
+		}
+
+		if !info.IsDir() {
+			continue
+		}
+
+		tree, err := a.buildFileTree(folder, info.Name(), 3)
+		if err != nil {
+			continue
+		}
+
+		trees = append(trees, *tree)
+	}
+
+	return trees, nil
+}
+
+// MoveFile 移动文件或文件夹
+func (a *App) MoveFile(sourcePath string, targetDir string) (string, error) {
+	// 获取源文件名
+	fileName := filepath.Base(sourcePath)
+	newPath := filepath.Join(targetDir, fileName)
+
+	// 检查目标是否已存在
+	if _, err := os.Stat(newPath); err == nil {
+		return "", os.ErrExist
+	}
+
+	// 移动文件
+	if err := os.Rename(sourcePath, newPath); err != nil {
+		return "", err
+	}
+
+	return newPath, nil
+}
+
+// ============ 导出功能 ============
+
+// ExportAsTxt 导出为 txt 文件
+func (a *App) ExportAsTxt(content string) (string, error) {
+	// 使用首行作为默认文件名
+	defaultName := "导出.txt"
+	lines := splitLines(content)
+	if len(lines) > 0 && lines[0] != "" {
+		defaultName = sanitizeFilename(lines[0]) + ".txt"
+	}
+
+	savePath, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title:           "导出为 TXT",
+		DefaultFilename: defaultName,
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: "文本文件 (*.txt)",
+				Pattern:     "*.txt",
+			},
+		},
+	})
+
+	if err != nil {
+		return "", err
+	}
+
+	if savePath == "" {
+		return "", nil
+	}
+
+	if err := os.WriteFile(savePath, []byte(content), 0644); err != nil {
+		return "", err
+	}
+
+	return savePath, nil
+}
+
+// ExportAsImagePath 获取导出图片的保存路径
+func (a *App) ExportAsImagePath() (string, error) {
+	savePath, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title:           "导出为图片",
+		DefaultFilename: "导出.png",
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: "PNG 图片 (*.png)",
+				Pattern:     "*.png",
+			},
+		},
+	})
+
+	if err != nil {
+		return "", err
+	}
+
+	return savePath, nil
+}
+
+// SaveImageData 保存图片数据到指定路径
+func (a *App) SaveImageData(path string, base64Data string) error {
+	// 解码 base64 数据
+	data, err := base64.StdEncoding.DecodeString(base64Data)
+	if err != nil {
+		return err
+	}
+
+	return os.WriteFile(path, data, 0644)
 }

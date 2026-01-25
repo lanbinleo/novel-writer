@@ -16,6 +16,7 @@ export interface FileTreeOptions {
     onCreateFolder: (parentPath: string, folderName: string) => Promise<string | null>;
     onDeleteFile: (path: string) => Promise<boolean>;
     onRenameFile: (oldPath: string, newName: string) => Promise<string | null>;
+    onMoveFile?: (sourcePath: string, targetDir: string) => Promise<string | null>;
     onRefresh: () => void;
 }
 
@@ -23,9 +24,11 @@ export class FileTree {
     private container: HTMLElement;
     private options: FileTreeOptions;
     private rootNode: FileTreeNode | null = null;
+    private rootNodes: FileTreeNode[] = []; // 支持多根节点
     private expandedPaths: Set<string> = new Set();
     private selectedPath: string | null = null;
     private contextMenu: HTMLElement | null = null;
+    private draggedNode: FileTreeNode | null = null;
 
     constructor(options: FileTreeOptions) {
         this.container = options.container;
@@ -36,7 +39,17 @@ export class FileTree {
 
     setData(node: FileTreeNode) {
         this.rootNode = node;
+        this.rootNodes = [node];
         this.expandedPaths.add(node.path); // 默认展开根目录
+        this.render();
+    }
+
+    // 设置多个根节点
+    setMultipleRoots(nodes: FileTreeNode[]) {
+        this.rootNodes = nodes;
+        this.rootNode = nodes.length > 0 ? nodes[0] : null;
+        // 默认展开所有根目录
+        nodes.forEach(node => this.expandedPaths.add(node.path));
         this.render();
     }
 
@@ -46,17 +59,21 @@ export class FileTree {
     }
 
     private render() {
-        if (!this.rootNode) {
+        if (this.rootNodes.length === 0) {
             this.container.innerHTML = '<div class="file-tree-empty">选择工作空间开始</div>';
             return;
         }
 
         this.container.innerHTML = '';
-        const tree = this.renderNode(this.rootNode, 0);
-        this.container.appendChild(tree);
+
+        // 渲染所有根节点
+        for (const node of this.rootNodes) {
+            const tree = this.renderNode(node, 0, true);
+            this.container.appendChild(tree);
+        }
     }
 
-    private renderNode(node: FileTreeNode, depth: number): HTMLElement {
+    private renderNode(node: FileTreeNode, depth: number, isRoot: boolean = false): HTMLElement {
         const wrapper = document.createElement('div');
         wrapper.className = 'file-tree-node';
 
@@ -108,6 +125,53 @@ export class FileTree {
             this.showContextMenu(e.clientX, e.clientY, node);
         });
 
+        // 拖拽功能
+        if (!isRoot) {
+            item.draggable = true;
+
+            item.addEventListener('dragstart', (e) => {
+                this.draggedNode = node;
+                item.classList.add('dragging');
+                e.dataTransfer?.setData('text/plain', node.path);
+            });
+
+            item.addEventListener('dragend', () => {
+                this.draggedNode = null;
+                item.classList.remove('dragging');
+                // 移除所有 drag-over 样式
+                this.container.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            });
+        }
+
+        // 文件夹可以接收拖拽
+        if (node.is_dir) {
+            item.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                if (this.draggedNode && this.draggedNode.path !== node.path) {
+                    item.classList.add('drag-over');
+                }
+            });
+
+            item.addEventListener('dragleave', () => {
+                item.classList.remove('drag-over');
+            });
+
+            item.addEventListener('drop', async (e) => {
+                e.preventDefault();
+                item.classList.remove('drag-over');
+
+                if (this.draggedNode && this.options.onMoveFile) {
+                    // 不能移动到自己或自己的子目录
+                    if (this.draggedNode.path !== node.path && !node.path.startsWith(this.draggedNode.path + '/') && !node.path.startsWith(this.draggedNode.path + '\\')) {
+                        const result = await this.options.onMoveFile(this.draggedNode.path, node.path);
+                        if (result) {
+                            this.options.onRefresh();
+                        }
+                    }
+                }
+            });
+        }
+
         wrapper.appendChild(item);
 
         // 子节点
@@ -123,7 +187,7 @@ export class FileTree {
             });
 
             for (const child of sorted) {
-                childrenContainer.appendChild(this.renderNode(child, depth + 1));
+                childrenContainer.appendChild(this.renderNode(child, depth + 1, false));
             }
 
             wrapper.appendChild(childrenContainer);

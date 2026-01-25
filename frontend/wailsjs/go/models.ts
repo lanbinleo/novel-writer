@@ -123,6 +123,21 @@ export namespace main {
 		    return a;
 		}
 	}
+	
+	export class Workspace {
+	    name: string;
+	    folders: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Workspace(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.folders = source["folders"];
+	    }
+	}
 
 }
 

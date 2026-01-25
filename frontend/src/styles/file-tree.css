@@ -37,6 +37,24 @@
     background-color: var(--sidebar-active);
 }
 
+/* 拖拽样式 */
+.file-tree-item.dragging {
+    opacity: 0.5;
+}
+
+.file-tree-item.drag-over {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+}
+
+.file-tree-item[draggable="true"] {
+    cursor: grab;
+}
+
+.file-tree-item[draggable="true"]:active {
+    cursor: grabbing;
+}
+
 .file-tree-icon {
     display: flex;
     align-items: center;
@@ -145,8 +163,50 @@
 
 /* 工作空间选择器 */
 .workspace-selector {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--border-light);
+}
+
+.workspace-actions {
+    display: flex;
+    gap: 2px;
+}
+
+.workspace-action-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.workspace-action-btn:hover {
+    background-color: var(--sidebar-hover);
+    color: var(--text-primary);
+}
+
+.workspace-action-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+.workspace-name {
+    flex: 1;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .workspace-btn {

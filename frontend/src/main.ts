@@ -1,13 +1,16 @@
 import './style.css';
 
 // 导入Wails运行时
-import { OpenFile, SaveFile, LoadFileContent, GetConfig, SetTheme, SetEditorWidth, SelectWorkspace, GetFileTree, CreateFile as WailsCreateFile, CreateFolder as WailsCreateFolder, DeleteFile as WailsDeleteFile, RenameFile as WailsRenameFile } from '../wailsjs/go/main/App';
+import { OpenFile, SaveFile, LoadFileContent, GetConfig, SetTheme, SetEditorWidth, GetFileTree, CreateFile as WailsCreateFile, CreateFolder as WailsCreateFolder, DeleteFile as WailsDeleteFile, RenameFile as WailsRenameFile, MoveFile as WailsMoveFile, WindowMinimize, WindowMaximize, WindowClose, SaveWorkspace, OpenWorkspace, AddFolderToWorkspace, GetMultiFolderFileTree, ExportAsTxt, ExportAsImagePath } from '../wailsjs/go/main/App';
 
 // 导入编辑器
 import { Editor, createEditor } from './editor/Editor';
 
 // 导入文件树
 import { FileTree, FileTreeNode } from './components/FileTree';
+
+// 导入模态框
+import { showInputModal, showConfirmModal } from './components/Modal';
 
 // ============ 类型定义 ============
 interface FileInfo {
@@ -24,7 +27,7 @@ const AUTO_SAVE_INTERVAL = 30000;
 let editorWidthMode: 'narrow' | 'medium' | 'wide' = 'medium';
 let currentTheme: 'light' | 'dark' = 'light';
 let currentFontSize: 'small' | 'medium' | 'large' = 'medium';
-let currentWorkspace: string = '';
+let currentWorkspace: { name: string; folders: string[] } = { name: '未命名工作空间', folders: [] };
 let editor: Editor;
 let fileTree: FileTree;
 
@@ -43,10 +46,14 @@ const fontSizeBtn = document.getElementById('font-size-btn') as HTMLButtonElemen
 const fontSizePopup = document.getElementById('font-size-popup') as HTMLDivElement;
 const sidebar = document.getElementById('sidebar') as HTMLDivElement;
 const fileTreeContainer = document.getElementById('file-tree') as HTMLDivElement;
-const workspaceBtn = document.getElementById('workspace-btn') as HTMLButtonElement;
-const workspacePathSpan = document.getElementById('workspace-path') as HTMLSpanElement;
+const workspaceNameSpan = document.getElementById('workspace-name') as HTMLSpanElement;
+const openWorkspaceBtn = document.getElementById('open-workspace-btn') as HTMLButtonElement;
+const saveWorkspaceBtn = document.getElementById('save-workspace-btn') as HTMLButtonElement;
+const addFolderBtn = document.getElementById('add-folder-btn') as HTMLButtonElement;
 const newFolderBtn = document.getElementById('new-folder-btn') as HTMLButtonElement;
 const refreshTreeBtn = document.getElementById('refresh-tree-btn') as HTMLButtonElement;
+const exportBtn = document.getElementById('export-btn') as HTMLButtonElement;
+const exportPopup = document.getElementById('export-popup') as HTMLDivElement;
 
 // ============ 编辑器辅助功能 ============
 
@@ -83,7 +90,7 @@ function updateFileTitle() {
 
 async function handleNewFile() {
     if (isDirty) {
-        const confirmed = confirm('当前文件未保存，是否继续？');
+        const confirmed = await showConfirmModal('未保存', '当前文件未保存，是否继续？');
         if (!confirmed) return;
     }
 
@@ -121,7 +128,7 @@ async function handleSave() {
 
 async function handleOpen() {
     if (isDirty) {
-        const confirmed = confirm('当前文件未保存，是否继续？');
+        const confirmed = await showConfirmModal('未保存', '当前文件未保存，是否继续？');
         if (!confirmed) return;
     }
 
@@ -228,41 +235,188 @@ document.addEventListener('click', (e) => {
     if (!fontSizeBtn.contains(e.target as Node) && !fontSizePopup.contains(e.target as Node)) {
         fontSizePopup.classList.add('hidden');
     }
+    if (exportBtn && exportPopup && !exportBtn.contains(e.target as Node) && !exportPopup.contains(e.target as Node)) {
+        exportPopup.classList.add('hidden');
+    }
 });
+
+// ============ 导出功能 ============
+
+function toggleExportPopup() {
+    const rect = exportBtn.getBoundingClientRect();
+    exportPopup.style.top = `${rect.bottom + 4}px`;
+    exportPopup.style.right = `${window.innerWidth - rect.right}px`;
+    exportPopup.classList.toggle('hidden');
+}
+
+async function handleExportTxt() {
+    exportPopup.classList.add('hidden');
+    const content = editor.getContent();
+    if (!content.trim()) {
+        await showConfirmModal('提示', '没有内容可导出');
+        return;
+    }
+
+    try {
+        const path = await ExportAsTxt(content);
+        if (path) {
+            await showConfirmModal('导出成功', `文件已保存到：${path}`);
+        }
+    } catch (error) {
+        console.error('导出失败:', error);
+        alert('导出失败: ' + error);
+    }
+}
+
+async function handleExportImage() {
+    exportPopup.classList.add('hidden');
+    const content = editor.getContent();
+    if (!content.trim()) {
+        await showConfirmModal('提示', '没有内容可导出');
+        return;
+    }
+
+    try {
+        const savePath = await ExportAsImagePath();
+        if (!savePath) return;
+
+        // 创建临时渲染容器
+        const renderContainer = document.createElement('div');
+        renderContainer.className = 'export-render-container';
+        renderContainer.style.cssText = `
+            position: fixed;
+            left: -9999px;
+            top: 0;
+            width: 800px;
+            padding: 60px 80px;
+            background: #faf8f5;
+            font-family: 'Crimson Pro', 'Noto Serif SC', serif;
+            font-size: 18px;
+            line-height: 2;
+            color: #2c2c2c;
+        `;
+
+        // 渲染内容
+        const lines = content.split('\n');
+        lines.forEach(line => {
+            const p = document.createElement('p');
+            p.style.cssText = `
+                margin: 0 0 1.5em 0;
+                text-indent: 2em;
+            `;
+            p.textContent = line || '\u00A0';
+            renderContainer.appendChild(p);
+        });
+
+        document.body.appendChild(renderContainer);
+
+        // 使用 html2canvas
+        const { default: html2canvas } = await import('html2canvas');
+        const canvas = await html2canvas(renderContainer, {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: '#faf8f5'
+        });
+
+        document.body.removeChild(renderContainer);
+
+        // 转换为 blob 并保存
+        canvas.toBlob(async (blob) => {
+            if (!blob) {
+                alert('生成图片失败');
+                return;
+            }
+
+            const arrayBuffer = await blob.arrayBuffer();
+            const uint8Array = new Uint8Array(arrayBuffer);
+
+            // 通过 Wails 保存文件
+            const fs = (window as any).go?.main?.App;
+            if (fs) {
+                // 使用 fetch 发送到后端保存
+                // 由于 Wails 不直接支持二进制传输，我们用 base64
+                const base64 = btoa(String.fromCharCode(...uint8Array));
+                // 这里需要后端支持，暂时用浏览器下载
+            }
+
+            // 备用方案：浏览器下载
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = savePath.split(/[/\\]/).pop() || 'export.png';
+            a.click();
+            URL.revokeObjectURL(url);
+
+            await showConfirmModal('导出成功', '图片已生成');
+        }, 'image/png');
+
+    } catch (error) {
+        console.error('导出图片失败:', error);
+        alert('导出图片失败: ' + error);
+    }
+}
 
 // ============ 工作空间和文件树 ============
 
-async function handleSelectWorkspace() {
+async function handleOpenWorkspace() {
     try {
-        const path = await SelectWorkspace();
-        if (path) {
-            currentWorkspace = path;
+        const workspace = await OpenWorkspace();
+        if (workspace) {
+            currentWorkspace = workspace;
             updateWorkspaceDisplay();
             await refreshFileTree();
         }
     } catch (error) {
-        console.error('选择工作空间失败:', error);
+        console.error('打开工作空间失败:', error);
+    }
+}
+
+async function handleSaveWorkspace() {
+    try {
+        const name = await showInputModal('保存工作空间', '输入工作空间名称', currentWorkspace.name);
+        if (!name) return;
+
+        currentWorkspace.name = name;
+        const path = await SaveWorkspace(currentWorkspace);
+        if (path) {
+            updateWorkspaceDisplay();
+        }
+    } catch (error) {
+        console.error('保存工作空间失败:', error);
+    }
+}
+
+async function handleAddFolder() {
+    try {
+        const folderPath = await AddFolderToWorkspace();
+        if (folderPath) {
+            // 检查是否已存在
+            if (!currentWorkspace.folders.includes(folderPath)) {
+                currentWorkspace.folders.push(folderPath);
+                await refreshFileTree();
+            }
+        }
+    } catch (error) {
+        console.error('添加文件夹失败:', error);
     }
 }
 
 function updateWorkspaceDisplay() {
-    if (currentWorkspace) {
-        const folderName = currentWorkspace.split(/[/\\]/).pop() || currentWorkspace;
-        workspacePathSpan.textContent = folderName;
-        workspacePathSpan.title = currentWorkspace;
-    } else {
-        workspacePathSpan.textContent = '选择工作空间...';
-        workspacePathSpan.title = '';
+    if (workspaceNameSpan) {
+        workspaceNameSpan.textContent = currentWorkspace.name || '未命名工作空间';
     }
 }
 
 async function refreshFileTree() {
-    if (!currentWorkspace) return;
+    if (currentWorkspace.folders.length === 0) {
+        fileTree.setMultipleRoots([]);
+        return;
+    }
 
     try {
-        const tree = await GetFileTree(currentWorkspace);
-        if (tree) {
-            fileTree.setData(tree as FileTreeNode);
+        const trees = await GetMultiFolderFileTree(currentWorkspace.folders);
+        if (trees) {
+            fileTree.setMultipleRoots(trees as FileTreeNode[]);
         }
     } catch (error) {
         console.error('加载文件树失败:', error);
@@ -271,7 +425,7 @@ async function refreshFileTree() {
 
 async function handleFileSelect(path: string) {
     if (isDirty) {
-        const confirmed = confirm('当前文件未保存，是否继续？');
+        const confirmed = await showConfirmModal('未保存', '当前文件未保存，是否继续？');
         if (!confirmed) return;
     }
 
@@ -335,15 +489,27 @@ async function handleRenameFile(oldPath: string, newName: string): Promise<strin
     }
 }
 
+async function handleMoveFile(sourcePath: string, targetDir: string): Promise<string | null> {
+    try {
+        const newPath = await WailsMoveFile(sourcePath, targetDir);
+        return newPath || null;
+    } catch (error) {
+        console.error('移动失败:', error);
+        alert('移动失败: ' + error);
+        return null;
+    }
+}
+
 async function handleNewFolderInWorkspace() {
-    if (!currentWorkspace) {
-        alert('请先选择工作空间');
+    if (currentWorkspace.folders.length === 0) {
+        await showConfirmModal('提示', '请先添加文件夹到工作空间');
         return;
     }
-    const folderName = prompt('输入文件夹名：');
+    const folderName = await showInputModal('新建文件夹', '输入文件夹名');
     if (!folderName) return;
 
-    const result = await handleCreateFolder(currentWorkspace, folderName);
+    // 在第一个文件夹中创建
+    const result = await handleCreateFolder(currentWorkspace.folders[0], folderName);
     if (result) {
         await refreshFileTree();
     }
@@ -358,9 +524,30 @@ toggleSidebarBtn.addEventListener('click', toggleSidebar);
 widthModeBtn.addEventListener('click', toggleWidthMode);
 if (themeToggleBtn) themeToggleBtn.addEventListener('click', toggleTheme);
 if (fontSizeBtn) fontSizeBtn.addEventListener('click', toggleFontSizePopup);
-if (workspaceBtn) workspaceBtn.addEventListener('click', handleSelectWorkspace);
+if (openWorkspaceBtn) openWorkspaceBtn.addEventListener('click', handleOpenWorkspace);
+if (saveWorkspaceBtn) saveWorkspaceBtn.addEventListener('click', handleSaveWorkspace);
+if (addFolderBtn) addFolderBtn.addEventListener('click', handleAddFolder);
 if (newFolderBtn) newFolderBtn.addEventListener('click', handleNewFolderInWorkspace);
 if (refreshTreeBtn) refreshTreeBtn.addEventListener('click', refreshFileTree);
+if (exportBtn) exportBtn.addEventListener('click', toggleExportPopup);
+
+// 导出选项
+exportPopup?.querySelectorAll('.popup-item').forEach(item => {
+    item.addEventListener('click', () => {
+        const exportType = item.getAttribute('data-export');
+        if (exportType === 'txt') handleExportTxt();
+        else if (exportType === 'image') handleExportImage();
+    });
+});
+
+// 窗口控制按钮
+const minimizeBtn = document.getElementById('minimize-btn');
+const maximizeBtn = document.getElementById('maximize-btn');
+const closeBtn = document.getElementById('close-btn');
+
+if (minimizeBtn) minimizeBtn.addEventListener('click', () => WindowMinimize());
+if (maximizeBtn) maximizeBtn.addEventListener('click', () => WindowMaximize());
+if (closeBtn) closeBtn.addEventListener('click', () => WindowClose());
 
 // 字体大小选项
 fontSizePopup?.querySelectorAll('.popup-item').forEach(item => {
@@ -391,6 +578,7 @@ async function init() {
         onCreateFolder: handleCreateFolder,
         onDeleteFile: handleDeleteFile,
         onRenameFile: handleRenameFile,
+        onMoveFile: handleMoveFile,
         onRefresh: refreshFileTree
     });
 
@@ -402,13 +590,6 @@ async function init() {
 
             editorWidthMode = (config.editor_width as 'narrow' | 'medium' | 'wide') || 'medium';
             editorContainer.classList.add(`width-${editorWidthMode}`);
-
-            // 恢复上次的工作空间
-            if (config.last_workspace) {
-                currentWorkspace = config.last_workspace;
-                updateWorkspaceDisplay();
-                await refreshFileTree();
-            }
         }
     } catch (error) {
         console.error('加载配置失败:', error);
