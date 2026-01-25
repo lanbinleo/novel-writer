@@ -176,7 +176,7 @@ export class Editor {
         this.handleContentChange();
 
         // 智能滚动
-        this.scrollToKeepCursorInView();
+        // this.scrollToKeepCursorInView();
     }
 
     // 切换加粗
