@@ -63,6 +63,15 @@
     overflow-wrap: break-word;
 }
 
+/* 第一行（标题）样式 - 加粗变大 */
+.editor p:first-child {
+    text-indent: 0;
+    font-size: 1.5em;
+    font-weight: 600;
+    margin-bottom: 1.2em;
+    line-height: 1.4;
+}
+
 /* 空段落保持高度 */
 .editor p:empty::before,
 .editor p br:only-child::before {

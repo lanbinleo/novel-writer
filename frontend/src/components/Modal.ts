@@ -39,12 +39,7 @@ class ModalManager {
     }
 
     private setupEventListeners() {
-        // 点击遮罩关闭
-        this.overlay?.addEventListener('click', (e) => {
-            if (e.target === this.overlay) {
-                this.close(false);
-            }
-        });
+        // 移除点击遮罩关闭功能 - 只能通过按钮或 ESC 关闭
 
         // ESC 关闭
         document.addEventListener('keydown', (e) => {

@@ -1,7 +1,7 @@
 import './style.css';
 
 // 导入Wails运行时
-import { OpenFile, SaveFile, LoadFileContent, GetConfig, SetTheme, SetEditorWidth, CreateFile as WailsCreateFile, CreateFolder as WailsCreateFolder, DeleteFile as WailsDeleteFile, RenameFile as WailsRenameFile, MoveFile as WailsMoveFile, WindowMinimize, WindowMaximize, WindowClose, SaveWorkspace, OpenWorkspace, AddFolderToWorkspace, GetMultiFolderFileTree, ExportAsTxt, ExportAsImagePath, SaveImageData } from '../wailsjs/go/main/App';
+import { OpenFile, SaveFile, LoadFileContent, GetConfig, SetTheme, SetEditorWidth, CreateFile as WailsCreateFile, CreateFolder as WailsCreateFolder, DeleteFile as WailsDeleteFile, RenameFile as WailsRenameFile, MoveFile as WailsMoveFile, WindowMinimize, WindowMaximize, WindowClose, SaveWorkspace, OpenWorkspace, AddFolderToWorkspace, GetMultiFolderFileTree, ExportAsTxt, ExportAsImagePath, SaveImageData, LoadWorkspaceFile } from '../wailsjs/go/main/App';
 
 // 导入编辑器
 import { Editor, createEditor } from './editor/Editor';
@@ -582,6 +582,20 @@ async function init() {
 
             editorWidthMode = (config.editor_width as 'narrow' | 'medium' | 'wide') || 'medium';
             editorContainer.classList.add(`width-${editorWidthMode}`);
+
+            // 加载上次的工作空间
+            if (config.last_workspace) {
+                try {
+                    const workspace = await LoadWorkspaceFile(config.last_workspace);
+                    if (workspace) {
+                        currentWorkspace = workspace;
+                        updateWorkspaceDisplay();
+                        await refreshFileTree();
+                    }
+                } catch (e) {
+                    console.error('加载上次工作空间失败:', e);
+                }
+            }
         }
     } catch (error) {
         console.error('加载配置失败:', error);

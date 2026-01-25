@@ -144,6 +144,22 @@ body {
   margin: 0 8px;
 }
 
+/* 窗口控制按钮 */
+.window-btn {
+  width: 32px;
+  height: 32px;
+}
+
+.window-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.window-btn-close:hover {
+  background-color: #e81123;
+  color: white;
+}
+
 /* ========== 主内容区 ========== */
 .main-container {
   display: flex;
