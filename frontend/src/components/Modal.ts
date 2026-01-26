@@ -171,6 +171,22 @@ const EXPORT_THEME_STYLES: Record<ExportTheme, { bg: string; text: string; name:
     yellow: { bg: '#faf8f5', text: '#3d3a36', name: '黄纸' }
 };
 
+// 创建导出水印元素
+export function createExportWatermark(textColor: string): HTMLElement {
+    const watermark = document.createElement('div');
+    watermark.style.cssText = `
+        margin-top: 3em;
+        padding-top: 2em;
+        text-align: center;
+        font-size: 0.85em;
+    `;
+    watermark.innerHTML = `
+        <div style="color: ${textColor}; opacity: 0.6; margin-bottom: 0.3em;">本文使用 iNovel 创作</div>
+        <div style="color: ${textColor}; opacity: 0.35; font-size: 0.85em;">By Lanbinleo with ♥️ lanbinleo/novel-writer</div>
+    `;
+    return watermark;
+}
+
 class ExportPreviewModal {
     private overlay: HTMLElement | null = null;
     private modal: HTMLElement | null = null;
@@ -328,19 +344,7 @@ class ExportPreviewModal {
         });
 
         // 添加水印
-        const watermark = document.createElement('div');
-        watermark.style.cssText = `
-            margin-top: 3em;
-            padding-top: 2em;
-            border-top: 1px solid ${theme.text}20;
-            text-align: center;
-            font-size: 0.85em;
-        `;
-        watermark.innerHTML = `
-            <div style="color: ${theme.text}; opacity: 0.6; margin-bottom: 0.3em;">本文使用 iNovel 创作</div>
-            <div style="color: ${theme.text}; opacity: 0.35; font-size: 0.85em;">By Lanbinleo with ♥️</div>
-        `;
-        this.previewContainer?.appendChild(watermark);
+        this.previewContainer?.appendChild(createExportWatermark(theme.text));
     }
 
     private close(confirmed: boolean) {

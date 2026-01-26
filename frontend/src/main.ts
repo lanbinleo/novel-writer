@@ -10,7 +10,7 @@ import { Editor, createEditor } from './editor/Editor';
 import { FileTree, FileTreeNode } from './components/FileTree';
 
 // 导入模态框
-import { showInputModal, showConfirmModal, showExportPreview, getExportWidthValue, getExportWidthName, getExportThemeStyle } from './components/Modal';
+import { showInputModal, showConfirmModal, showExportPreview, getExportWidthValue, getExportWidthName, getExportThemeStyle, createExportWatermark } from './components/Modal';
 
 // ============ 类型定义 ============
 interface FileInfo {
@@ -344,19 +344,7 @@ async function handleExportImage() {
         });
 
         // 添加水印
-        const watermark = document.createElement('div');
-        watermark.style.cssText = `
-            margin-top: 3em;
-            padding-top: 2em;
-            border-top: 1px solid ${themeStyle.text}20;
-            text-align: center;
-            font-size: 0.85em;
-        `;
-        watermark.innerHTML = `
-            <div style="color: ${themeStyle.text}; opacity: 0.6; margin-bottom: 0.3em;">本文使用 iNovel 创作</div>
-            <div style="color: ${themeStyle.text}; opacity: 0.35; font-size: 0.85em;">By Lanbinleo with ♥️</div>
-        `;
-        renderContainer.appendChild(watermark);
+        renderContainer.appendChild(createExportWatermark(themeStyle.text));
 
         document.body.appendChild(renderContainer);
 
