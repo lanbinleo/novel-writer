@@ -791,9 +791,14 @@ func (a *App) ExportAsTxt(content string) (string, error) {
 
 // ExportAsImagePath 获取导出图片的保存路径
 func (a *App) ExportAsImagePath() (string, error) {
+	return a.ExportAsImagePathWithName("导出.png")
+}
+
+// ExportAsImagePathWithName 获取导出图片的保存路径（带默认文件名）
+func (a *App) ExportAsImagePathWithName(defaultName string) (string, error) {
 	savePath, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
 		Title:           "导出为图片",
-		DefaultFilename: "导出.png",
+		DefaultFilename: defaultName,
 		Filters: []runtime.FileFilter{
 			{
 				DisplayName: "PNG 图片 (*.png)",

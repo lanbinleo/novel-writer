@@ -14,6 +14,8 @@ export function DeleteFile(arg1:string):Promise<void>;
 
 export function ExportAsImagePath():Promise<string>;
 
+export function ExportAsImagePathWithName(arg1:string):Promise<string>;
+
 export function ExportAsTxt(arg1:string):Promise<string>;
 
 export function GetConfig():Promise<main.Config>;

@@ -1,7 +1,7 @@
 import './style.css';
 
 // 导入Wails运行时
-import { OpenFile, SaveFile, LoadFileContent, GetConfig, SetTheme, SetEditorWidth, CreateFile as WailsCreateFile, CreateFolder as WailsCreateFolder, DeleteFile as WailsDeleteFile, RenameFile as WailsRenameFile, MoveFile as WailsMoveFile, WindowMinimize, WindowMaximize, WindowClose, SaveWorkspace, OpenWorkspace, AddFolderToWorkspace, GetMultiFolderFileTree, ExportAsTxt, ExportAsImagePath, SaveImageData, LoadWorkspaceFile, GetVersion, CheckUpdate, OpenURL } from '../wailsjs/go/main/App';
+import { OpenFile, SaveFile, LoadFileContent, GetConfig, SetTheme, SetEditorWidth, CreateFile as WailsCreateFile, CreateFolder as WailsCreateFolder, DeleteFile as WailsDeleteFile, RenameFile as WailsRenameFile, MoveFile as WailsMoveFile, WindowMinimize, WindowMaximize, WindowClose, SaveWorkspace, OpenWorkspace, AddFolderToWorkspace, GetMultiFolderFileTree, ExportAsTxt, ExportAsImagePathWithName, SaveImageData, LoadWorkspaceFile, GetVersion, CheckUpdate, OpenURL } from '../wailsjs/go/main/App';
 
 // 导入编辑器
 import { Editor, createEditor } from './editor/Editor';
@@ -10,7 +10,7 @@ import { Editor, createEditor } from './editor/Editor';
 import { FileTree, FileTreeNode } from './components/FileTree';
 
 // 导入模态框
-import { showInputModal, showConfirmModal } from './components/Modal';
+import { showInputModal, showConfirmModal, showExportPreview, getExportWidthValue, getExportThemeStyle } from './components/Modal';
 
 // ============ 类型定义 ============
 interface FileInfo {
@@ -280,8 +280,27 @@ async function handleExportImage() {
     }
 
     try {
-        const savePath = await ExportAsImagePath();
+        // 显示导出预览模态框
+        const result = await showExportPreview(content);
+        if (!result.confirmed || !result.options) return;
+
+        const { width, theme } = result.options;
+        const widthValue = getExportWidthValue(width);
+        const themeStyle = getExportThemeStyle(theme);
+
+        // 生成文件名：文本导出_{datetime}_{标题}.png
+        const now = new Date();
+        const datetime = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+        const firstLine = content.split('\n')[0].trim() || '未命名';
+        const safeTitle = firstLine.replace(/[/\\:*?"<>|]/g, '_').substring(0, 30);
+        const defaultFileName = `文本导出_${datetime}_${safeTitle}.png`;
+
+        // 弹出保存对话框（使用生成的文件名）
+        const savePath = await ExportAsImagePathWithName(defaultFileName);
         if (!savePath) return;
+
+        // 根据保存路径修改文件名（如果用户没改的话）
+        const finalPath = savePath.endsWith('.png') ? savePath : savePath + '.png';
 
         // 创建临时渲染容器
         const renderContainer = document.createElement('div');
@@ -290,23 +309,35 @@ async function handleExportImage() {
             position: fixed;
             left: -9999px;
             top: 0;
-            width: 800px;
-            padding: 60px 80px;
-            background: #faf8f5;
+            width: ${widthValue}px;
+            padding: 40px 30px;
+            background: ${themeStyle.bg};
             font-family: 'Crimson Pro', 'Noto Serif SC', serif;
-            font-size: 18px;
+            font-size: 16px;
             line-height: 2;
-            color: #2c2c2c;
+            color: ${themeStyle.text};
         `;
 
         // 渲染内容
         const lines = content.split('\n');
-        lines.forEach(line => {
+        lines.forEach((line, index) => {
             const p = document.createElement('p');
-            p.style.cssText = `
-                margin: 0 0 1.5em 0;
-                text-indent: 2em;
-            `;
+            if (index === 0) {
+                // 标题样式
+                p.style.cssText = `
+                    margin: 0 0 1.2em 0;
+                    text-indent: 0;
+                    font-size: 1.5em;
+                    font-weight: 600;
+                    line-height: 1.4;
+                `;
+            } else {
+                // 正文样式
+                p.style.cssText = `
+                    margin: 0 0 0.8em 0;
+                    text-indent: 2em;
+                `;
+            }
             p.textContent = line || '\u00A0';
             renderContainer.appendChild(p);
         });
@@ -318,7 +349,7 @@ async function handleExportImage() {
         const canvas = await html2canvas(renderContainer, {
             scale: 2,
             useCORS: true,
-            backgroundColor: '#faf8f5'
+            backgroundColor: themeStyle.bg
         });
 
         document.body.removeChild(renderContainer);
@@ -335,8 +366,8 @@ async function handleExportImage() {
             reader.onloadend = async () => {
                 const base64 = (reader.result as string).split(',')[1];
                 try {
-                    await SaveImageData(savePath, base64);
-                    await showConfirmModal('导出成功', `图片已保存到：${savePath}`);
+                    await SaveImageData(finalPath, base64);
+                    await showConfirmModal('导出成功', `图片已保存到：${finalPath}`);
                 } catch (error) {
                     console.error('保存图片失败:', error);
                     alert('保存图片失败: ' + error);

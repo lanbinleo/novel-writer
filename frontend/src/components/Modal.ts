@@ -138,3 +138,227 @@ export async function showConfirmModal(title: string, message: string): Promise<
     });
     return result.confirmed;
 }
+
+// ============ 导出预览模态框 ============
+
+export type ExportWidth = 'phone' | 'tablet' | 'desktop';
+export type ExportTheme = 'white' | 'yellow';
+
+export interface ExportOptions {
+    width: ExportWidth;
+    theme: ExportTheme;
+}
+
+export interface ExportPreviewResult {
+    confirmed: boolean;
+    options?: ExportOptions;
+}
+
+const EXPORT_WIDTH_VALUES: Record<ExportWidth, number> = {
+    phone: 375,
+    tablet: 768,
+    desktop: 1024
+};
+
+const EXPORT_THEME_STYLES: Record<ExportTheme, { bg: string; text: string; name: string }> = {
+    white: { bg: '#ffffff', text: '#333333', name: '白纸' },
+    yellow: { bg: '#faf8f5', text: '#3d3a36', name: '黄纸' }
+};
+
+class ExportPreviewModal {
+    private overlay: HTMLElement | null = null;
+    private modal: HTMLElement | null = null;
+    private previewContainer: HTMLElement | null = null;
+    private resolvePromise: ((result: ExportPreviewResult) => void) | null = null;
+    private currentOptions: ExportOptions = { width: 'phone', theme: 'yellow' };
+    private content: string = '';
+
+    constructor() {
+        this.createElements();
+        this.setupEventListeners();
+    }
+
+    private createElements() {
+        this.overlay = document.createElement('div');
+        this.overlay.className = 'export-preview-overlay hidden';
+
+        this.modal = document.createElement('div');
+        this.modal.className = 'export-preview-modal';
+
+        this.overlay.appendChild(this.modal);
+        document.body.appendChild(this.overlay);
+    }
+
+    private setupEventListeners() {
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !this.overlay?.classList.contains('hidden')) {
+                this.close(false);
+            }
+        });
+    }
+
+    show(content: string): Promise<ExportPreviewResult> {
+        return new Promise((resolve) => {
+            this.resolvePromise = resolve;
+            this.content = content;
+            this.currentOptions = { width: 'phone', theme: 'yellow' };
+
+            if (!this.modal) return;
+
+            this.modal.innerHTML = `
+                <div class="export-preview-header">
+                    <span class="export-preview-title">导出预览</span>
+                    <button class="export-preview-close">&times;</button>
+                </div>
+                <div class="export-preview-body">
+                    <div class="export-preview-options">
+                        <div class="export-option-group">
+                            <label class="export-option-label">宽度</label>
+                            <div class="export-option-buttons">
+                                <button class="export-option-btn active" data-width="phone">手机</button>
+                                <button class="export-option-btn" data-width="tablet">平板</button>
+                                <button class="export-option-btn" data-width="desktop">电脑</button>
+                            </div>
+                        </div>
+                        <div class="export-option-group">
+                            <label class="export-option-label">主题</label>
+                            <div class="export-option-buttons">
+                                <button class="export-option-btn" data-theme="white">白纸</button>
+                                <button class="export-option-btn active" data-theme="yellow">黄纸</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="export-preview-area">
+                        <div class="export-preview-scroll">
+                            <div class="export-preview-content"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="export-preview-footer">
+                    <button class="modal-btn modal-btn-cancel">取消</button>
+                    <button class="modal-btn modal-btn-confirm">导出</button>
+                </div>
+            `;
+
+            this.previewContainer = this.modal.querySelector('.export-preview-content');
+            this.bindEvents();
+            this.updatePreview();
+
+            this.overlay?.classList.remove('hidden');
+        });
+    }
+
+    private bindEvents() {
+        if (!this.modal) return;
+
+        // 关闭按钮
+        const closeBtn = this.modal.querySelector('.export-preview-close');
+        closeBtn?.addEventListener('click', () => this.close(false));
+
+        // 取消/确认按钮
+        const cancelBtn = this.modal.querySelector('.modal-btn-cancel');
+        const confirmBtn = this.modal.querySelector('.modal-btn-confirm');
+        cancelBtn?.addEventListener('click', () => this.close(false));
+        confirmBtn?.addEventListener('click', () => this.close(true));
+
+        // 宽度选项
+        this.modal.querySelectorAll('[data-width]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const width = btn.getAttribute('data-width') as ExportWidth;
+                this.currentOptions.width = width;
+                this.modal?.querySelectorAll('[data-width]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                this.updatePreview();
+            });
+        });
+
+        // 主题选项
+        this.modal.querySelectorAll('[data-theme]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const theme = btn.getAttribute('data-theme') as ExportTheme;
+                this.currentOptions.theme = theme;
+                this.modal?.querySelectorAll('[data-theme]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                this.updatePreview();
+            });
+        });
+    }
+
+    private updatePreview() {
+        if (!this.previewContainer) return;
+
+        const width = EXPORT_WIDTH_VALUES[this.currentOptions.width];
+        const theme = EXPORT_THEME_STYLES[this.currentOptions.theme];
+
+        // 设置预览容器样式
+        this.previewContainer.style.width = `${width}px`;
+        this.previewContainer.style.backgroundColor = theme.bg;
+        this.previewContainer.style.color = theme.text;
+
+        // 渲染内容
+        const lines = this.content.split('\n');
+        this.previewContainer.innerHTML = '';
+
+        lines.forEach((line, index) => {
+            const p = document.createElement('p');
+            if (index === 0) {
+                // 标题样式
+                p.style.cssText = `
+                    margin: 0 0 1.2em 0;
+                    text-indent: 0;
+                    font-size: 1.5em;
+                    font-weight: 600;
+                    line-height: 1.4;
+                `;
+            } else {
+                // 正文样式
+                p.style.cssText = `
+                    margin: 0 0 0.8em 0;
+                    text-indent: 2em;
+                `;
+            }
+            p.textContent = line || '\u00A0';
+            this.previewContainer?.appendChild(p);
+        });
+    }
+
+    private close(confirmed: boolean) {
+        this.overlay?.classList.add('hidden');
+        if (this.resolvePromise) {
+            this.resolvePromise({
+                confirmed,
+                options: confirmed ? this.currentOptions : undefined
+            });
+            this.resolvePromise = null;
+        }
+    }
+
+    getWidthValue(width: ExportWidth): number {
+        return EXPORT_WIDTH_VALUES[width];
+    }
+
+    getThemeStyle(theme: ExportTheme): { bg: string; text: string; name: string } {
+        return EXPORT_THEME_STYLES[theme];
+    }
+}
+
+let exportPreviewInstance: ExportPreviewModal | null = null;
+
+export function getExportPreviewModal(): ExportPreviewModal {
+    if (!exportPreviewInstance) {
+        exportPreviewInstance = new ExportPreviewModal();
+    }
+    return exportPreviewInstance;
+}
+
+export async function showExportPreview(content: string): Promise<ExportPreviewResult> {
+    return getExportPreviewModal().show(content);
+}
+
+export function getExportWidthValue(width: ExportWidth): number {
+    return EXPORT_WIDTH_VALUES[width];
+}
+
+export function getExportThemeStyle(theme: ExportTheme): { bg: string; text: string; name: string } {
+    return EXPORT_THEME_STYLES[theme];
+}

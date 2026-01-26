@@ -26,6 +26,10 @@ export function ExportAsImagePath() {
   return window['go']['main']['App']['ExportAsImagePath']();
 }
 
+export function ExportAsImagePathWithName(arg1) {
+  return window['go']['main']['App']['ExportAsImagePathWithName'](arg1);
+}
+
 export function ExportAsTxt(arg1) {
   return window['go']['main']['App']['ExportAsTxt'](arg1);
 }
