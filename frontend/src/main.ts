@@ -10,7 +10,7 @@ import { Editor, createEditor } from './editor/Editor';
 import { FileTree, FileTreeNode } from './components/FileTree';
 
 // 导入模态框
-import { showInputModal, showConfirmModal, showExportPreview, getExportWidthValue, getExportThemeStyle } from './components/Modal';
+import { showInputModal, showConfirmModal, showExportPreview, getExportWidthValue, getExportWidthName, getExportThemeStyle } from './components/Modal';
 
 // ============ 类型定义 ============
 interface FileInfo {
@@ -286,14 +286,15 @@ async function handleExportImage() {
 
         const { width, theme } = result.options;
         const widthValue = getExportWidthValue(width);
+        const widthName = getExportWidthName(width);
         const themeStyle = getExportThemeStyle(theme);
 
-        // 生成文件名：文本导出_{datetime}_{标题}.png
+        // 生成文件名：{标题}_{datetime}_{宽度}_文本导出.png
         const now = new Date();
         const datetime = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
         const firstLine = content.split('\n')[0].trim() || '未命名';
         const safeTitle = firstLine.replace(/[/\\:*?"<>|]/g, '_').substring(0, 30);
-        const defaultFileName = `文本导出_${datetime}_${safeTitle}.png`;
+        const defaultFileName = `${safeTitle}_${datetime}_${widthName}_文本导出.png`;
 
         // 弹出保存对话框（使用生成的文件名）
         const savePath = await ExportAsImagePathWithName(defaultFileName);
@@ -341,6 +342,21 @@ async function handleExportImage() {
             p.textContent = line || '\u00A0';
             renderContainer.appendChild(p);
         });
+
+        // 添加水印
+        const watermark = document.createElement('div');
+        watermark.style.cssText = `
+            margin-top: 3em;
+            padding-top: 2em;
+            border-top: 1px solid ${themeStyle.text}20;
+            text-align: center;
+            font-size: 0.85em;
+        `;
+        watermark.innerHTML = `
+            <div style="color: ${themeStyle.text}; opacity: 0.6; margin-bottom: 0.3em;">本文使用 iNovel 创作</div>
+            <div style="color: ${themeStyle.text}; opacity: 0.35; font-size: 0.85em;">By Lanbinleo with ♥️</div>
+        `;
+        renderContainer.appendChild(watermark);
 
         document.body.appendChild(renderContainer);
 

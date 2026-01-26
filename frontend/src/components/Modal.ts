@@ -160,6 +160,12 @@ const EXPORT_WIDTH_VALUES: Record<ExportWidth, number> = {
     desktop: 1024
 };
 
+const EXPORT_WIDTH_NAMES: Record<ExportWidth, string> = {
+    phone: '手机',
+    tablet: '平板',
+    desktop: '电脑'
+};
+
 const EXPORT_THEME_STYLES: Record<ExportTheme, { bg: string; text: string; name: string }> = {
     white: { bg: '#ffffff', text: '#333333', name: '白纸' },
     yellow: { bg: '#faf8f5', text: '#3d3a36', name: '黄纸' }
@@ -290,7 +296,7 @@ class ExportPreviewModal {
         const width = EXPORT_WIDTH_VALUES[this.currentOptions.width];
         const theme = EXPORT_THEME_STYLES[this.currentOptions.theme];
 
-        // 设置预览容器样式
+        // 设置预览容器样式，宽度使用max-width限制
         this.previewContainer.style.width = `${width}px`;
         this.previewContainer.style.backgroundColor = theme.bg;
         this.previewContainer.style.color = theme.text;
@@ -320,6 +326,21 @@ class ExportPreviewModal {
             p.textContent = line || '\u00A0';
             this.previewContainer?.appendChild(p);
         });
+
+        // 添加水印
+        const watermark = document.createElement('div');
+        watermark.style.cssText = `
+            margin-top: 3em;
+            padding-top: 2em;
+            border-top: 1px solid ${theme.text}20;
+            text-align: center;
+            font-size: 0.85em;
+        `;
+        watermark.innerHTML = `
+            <div style="color: ${theme.text}; opacity: 0.6; margin-bottom: 0.3em;">本文使用 iNovel 创作</div>
+            <div style="color: ${theme.text}; opacity: 0.35; font-size: 0.85em;">By Lanbinleo with ♥️</div>
+        `;
+        this.previewContainer?.appendChild(watermark);
     }
 
     private close(confirmed: boolean) {
@@ -357,6 +378,10 @@ export async function showExportPreview(content: string): Promise<ExportPreviewR
 
 export function getExportWidthValue(width: ExportWidth): number {
     return EXPORT_WIDTH_VALUES[width];
+}
+
+export function getExportWidthName(width: ExportWidth): string {
+    return EXPORT_WIDTH_NAMES[width];
 }
 
 export function getExportThemeStyle(theme: ExportTheme): { bg: string; text: string; name: string } {
