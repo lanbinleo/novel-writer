@@ -142,7 +142,7 @@ export async function showConfirmModal(title: string, message: string): Promise<
 // ============ 导出预览模态框 ============
 
 export type ExportWidth = 'phone' | 'tablet' | 'desktop';
-export type ExportTheme = 'white' | 'yellow';
+export type ExportTheme = 'white' | 'yellow' | 'dark' | 'dark-yellow';
 
 export interface ExportOptions {
     width: ExportWidth;
@@ -168,7 +168,9 @@ const EXPORT_WIDTH_NAMES: Record<ExportWidth, string> = {
 
 const EXPORT_THEME_STYLES: Record<ExportTheme, { bg: string; text: string; name: string }> = {
     white: { bg: '#ffffff', text: '#333333', name: '白纸' },
-    yellow: { bg: '#faf8f5', text: '#3d3a36', name: '黄纸' }
+    yellow: { bg: '#faf8f5', text: '#3d3a36', name: '黄纸' },
+    dark: { bg: '#1a1a1a', text: '#e0e0e0', name: '暗黑' },
+    'dark-yellow': { bg: '#2a2820', text: '#d0c8b8', name: '暗黄' }
 };
 
 // 创建导出水印元素
@@ -247,6 +249,8 @@ class ExportPreviewModal {
                             <div class="export-option-buttons">
                                 <button class="export-option-btn" data-theme="white">白纸</button>
                                 <button class="export-option-btn active" data-theme="yellow">黄纸</button>
+                                <button class="export-option-btn" data-theme="dark">暗黑</button>
+                                <button class="export-option-btn" data-theme="dark-yellow">暗黄</button>
                             </div>
                         </div>
                     </div>
@@ -317,8 +321,8 @@ class ExportPreviewModal {
         this.previewContainer.style.backgroundColor = theme.bg;
         this.previewContainer.style.color = theme.text;
 
-        // 渲染内容
-        const lines = this.content.split('\n');
+        // 渲染内容（过滤空行）
+        const lines = this.content.split('\n').filter(line => line.trim() !== '');
         this.previewContainer.innerHTML = '';
 
         lines.forEach((line, index) => {
@@ -339,7 +343,7 @@ class ExportPreviewModal {
                     text-indent: 2em;
                 `;
             }
-            p.textContent = line || '\u00A0';
+            p.textContent = line;
             this.previewContainer?.appendChild(p);
         });
 

@@ -319,8 +319,8 @@ async function handleExportImage() {
             color: ${themeStyle.text};
         `;
 
-        // 渲染内容
-        const lines = content.split('\n');
+        // 渲染内容（过滤空行）
+        const lines = content.split('\n').filter(line => line.trim() !== '');
         lines.forEach((line, index) => {
             const p = document.createElement('p');
             if (index === 0) {
@@ -339,7 +339,7 @@ async function handleExportImage() {
                     text-indent: 2em;
                 `;
             }
-            p.textContent = line || '\u00A0';
+            p.textContent = line;
             renderContainer.appendChild(p);
         });
 
